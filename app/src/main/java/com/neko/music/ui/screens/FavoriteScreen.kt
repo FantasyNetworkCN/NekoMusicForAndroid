@@ -44,6 +44,7 @@ import com.neko.music.ui.theme.isAppDarkTheme
 import coil3.compose.AsyncImage
 import com.neko.music.util.UrlConfig
 import com.neko.music.ui.components.GlassSurface
+import com.neko.music.ui.components.NekoCollectionSkeleton
 import com.neko.music.ui.components.LiquidGlassDefaults
 import com.neko.music.ui.components.LocalLiquidLayerBackdrop
 import com.neko.music.ui.components.NekoAdaptivePageContent
@@ -293,14 +294,11 @@ fun FavoriteScreen(
                         }
                     }
                     isLoading -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = scheme.primary)
-                        }
+                        NekoCollectionSkeleton(
+                            modifier = Modifier.weight(1f),
+                            coverSize = 120.dp,
+                            rowCount = 5,
+                        )
                     }
                     errorMessage.isNotEmpty() -> {
                         Box(

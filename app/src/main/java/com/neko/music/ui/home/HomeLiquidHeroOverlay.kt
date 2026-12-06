@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -69,6 +68,7 @@ import com.neko.music.ui.components.GlassSurface
 import com.neko.music.ui.components.LiquidGlassDefaults
 import com.neko.music.ui.components.LocalLiquidLayerBackdrop
 import com.neko.music.ui.components.NekoMediaContentWidth
+import com.neko.music.ui.components.NekoGridSkeleton
 import com.neko.music.ui.components.adaptiveGridColumns
 import com.neko.music.ui.components.isLiquidGlassEffectActive
 import com.neko.music.ui.components.nekoPageHorizontalPadding
@@ -456,18 +456,11 @@ private fun HomeRecommendedPanel(
 
             when {
                 state.playlistsLoading -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(188.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(32.dp),
-                            color = if (isDarkHome) Color.White.copy(alpha = 0.76f) else colorScheme.primary,
-                            strokeWidth = 2.5.dp,
-                        )
-                    }
+                    NekoGridSkeleton(
+                        modifier = Modifier.fillMaxWidth(),
+                        rowCount = 2,
+                        columns = gridColumns,
+                    )
                 }
 
                 state.loadError -> {

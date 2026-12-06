@@ -43,7 +43,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.DropdownMenuItem
@@ -77,6 +76,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -99,6 +99,9 @@ import com.neko.music.R
 import com.neko.music.data.api.UploadedMusic
 import com.neko.music.data.manager.TogetherSessionManager
 import com.neko.music.ui.components.GlassSurface
+import com.neko.music.ui.components.SkeletonBlock
+import com.neko.music.ui.components.rememberSkeletonPulse
+import com.neko.music.ui.components.NekoInlineSkeleton
 import com.neko.music.ui.components.LiquidGlassDefaults
 import com.neko.music.ui.components.LocalLiquidLayerBackdrop
 import com.neko.music.ui.components.NekoAdaptivePageContent
@@ -256,7 +259,7 @@ fun UploadedMusicScreen(
                 NekoAdaptivePageContent(modifier = Modifier.padding(paddingValues)) {
                     when {
                         isLoading -> {
-                            LoadingView(isDarkTheme = isDarkTheme)
+                            UploadedMusicSkeleton(modifier = Modifier.fillMaxSize())
                         }
                         showError -> {
                             ErrorView(
@@ -347,31 +350,6 @@ fun UploadedMusicScreen(
                 )
             }
             }
-        }
-    }
-}
-
-@Composable
-fun LoadingView(isDarkTheme: Boolean = isSystemInDarkTheme()) {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            CircularProgressIndicator(
-                color = if (isDarkTheme) Color.White.copy(alpha = 0.85f) else RoseRed,
-                modifier = Modifier.size(48.dp)
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = stringResource(id = R.string.loading),
-                color = if (isDarkTheme) Color.White.copy(alpha = 0.75f) else scheme.onSurfaceVariant,
-                fontSize = 14.sp
-            )
         }
     }
 }
@@ -473,6 +451,77 @@ fun MusicList(
                 music = music,
                 onClick = { onMusicClick(music) }
             )
+        }
+    }
+}
+
+@Composable
+private fun UploadedMusicSkeleton(modifier: Modifier = Modifier) {
+    val isDarkTheme = isSystemInDarkTheme()
+    val glassTint = LiquidGlassDefaults.screenListCard
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val pulse = rememberSkeletonPulse()
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 80.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(6) { index ->
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                backgroundAlpha = glassTint.background(isDarkTheme),
+                borderAlpha = glassTint.border(isDarkTheme),
+                highlightAlpha = glassTint.highlight(isDarkTheme),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                        .alpha(pulse),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SkeletonBlock(
+                        modifier = Modifier.size(56.dp),
+                        color = color,
+                        corner = 12.dp,
+                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        SkeletonBlock(
+                            modifier = Modifier
+                                .fillMaxWidth(if (index % 2 == 0) 0.58f else 0.70f)
+                                .height(15.dp),
+                            color = color,
+                            corner = 5.dp,
+                        )
+                        SkeletonBlock(
+                            modifier = Modifier
+                                .fillMaxWidth(if (index % 2 == 0) 0.34f else 0.44f)
+                                .height(13.dp),
+                            color = color,
+                            corner = 4.dp,
+                        )
+                        SkeletonBlock(
+                            modifier = Modifier
+                                .fillMaxWidth(0.26f)
+                                .height(11.dp),
+                            color = color,
+                            corner = 4.dp,
+                        )
+                    }
+                    SkeletonBlock(
+                        modifier = Modifier
+                            .width(30.dp)
+                            .height(11.dp),
+                        color = color,
+                        corner = 4.dp,
+                    )
+                }
+            }
         }
     }
 }
@@ -809,10 +858,9 @@ fun UploadMusicDialog(
                     )
                     if (isParsing) {
                         Spacer(modifier = Modifier.width(8.dp))
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = RoseRed,
+                        NekoInlineSkeleton(
+                            width = 48.dp,
+                            height = 8.dp,
                         )
                     }
                 }
@@ -1119,10 +1167,10 @@ fun UploadMusicDialog(
                         shape = RoundedCornerShape(14.dp),
                     ) {
                         if (isUploading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
+                            NekoInlineSkeleton(
+                                width = 68.dp,
+                                height = 10.dp,
                                 color = Color.White,
-                                strokeWidth = 2.dp,
                             )
                         } else {
                             Text(stringResource(id = R.string.upload_music))

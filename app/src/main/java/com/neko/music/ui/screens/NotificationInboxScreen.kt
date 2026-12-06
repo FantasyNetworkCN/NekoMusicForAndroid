@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -58,6 +58,8 @@ import com.neko.music.data.api.NotificationItem
 import com.neko.music.data.manager.NotificationCenter
 import com.neko.music.ui.components.AppPageBackgroundImage
 import com.neko.music.ui.components.GlassSurface
+import com.neko.music.ui.components.SkeletonBlock
+import com.neko.music.ui.components.rememberSkeletonPulse
 import com.neko.music.ui.components.LiquidGlassDefaults
 import com.neko.music.ui.components.LocalLiquidLayerBackdrop
 import com.neko.music.ui.components.NekoAdaptivePageContent
@@ -177,11 +179,19 @@ fun NotificationInboxScreen(
                             onAction = onLoginClick
                         )
 
-                        state.isLoading -> Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
+                        state.isLoading -> Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(start = 16.dp, top = 16.dp, end = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            CircularProgressIndicator(color = RoseRed)
+                            repeat(6) {
+                                NotificationSkeletonCard(
+                                    glassBg = glassBg,
+                                    glassBorder = glassBorder,
+                                    glassHighlight = glassHighlight,
+                                )
+                            }
                         }
 
                         state.loadFailed -> InboxPlaceholder(
@@ -218,24 +228,74 @@ fun NotificationInboxScreen(
 
                             if (state.loadingMore) {
                                 item {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 12.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        CircularProgressIndicator(
-                                            color = RoseRed,
-                                            modifier = Modifier.size(24.dp),
-                                            strokeWidth = 2.dp
-                                        )
-                                    }
+                                    NotificationSkeletonCard(
+                                        glassBg = glassBg,
+                                        glassBorder = glassBorder,
+                                        glassHighlight = glassHighlight,
+                                    )
                                 }
                             }
                         }
                     }
                 }
             }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotificationSkeletonCard(
+    glassBg: Float,
+    glassBorder: Float,
+    glassHighlight: Float,
+) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val pulse = rememberSkeletonPulse()
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        backgroundAlpha = glassBg,
+        borderAlpha = glassBorder,
+        highlightAlpha = glassHighlight,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp)
+                .alpha(pulse),
+        ) {
+            SkeletonBlock(
+                modifier = Modifier.size(40.dp),
+                color = color,
+                corner = 20.dp,
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                SkeletonBlock(
+                    modifier = Modifier
+                        .fillMaxWidth(0.62f)
+                        .height(15.dp),
+                    color = color,
+                    corner = 5.dp,
+                )
+                SkeletonBlock(
+                    modifier = Modifier
+                        .fillMaxWidth(0.92f)
+                        .height(12.dp),
+                    color = color,
+                    corner = 4.dp,
+                )
+                SkeletonBlock(
+                    modifier = Modifier
+                        .fillMaxWidth(0.24f)
+                        .height(10.dp),
+                    color = color,
+                    corner = 4.dp,
+                )
             }
         }
     }

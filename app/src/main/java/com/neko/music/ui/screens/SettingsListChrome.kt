@@ -20,7 +20,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -56,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.neko.music.R
 import com.neko.music.ui.components.GlassSurface
+import com.neko.music.ui.components.NekoInlineSkeleton
 import com.neko.music.ui.components.LiquidGlassDefaults
 import com.neko.music.ui.components.LiquidGlassSwitch
 import com.neko.music.ui.icons.NekoIcon
@@ -157,7 +157,7 @@ private fun SettingsActionRow(
         leading = leading,
     ) {
         if (loading) {
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            NekoInlineSkeleton(modifier = Modifier.size(width = 20.dp, height = 10.dp))
         } else {
             NekoIcon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight, null,

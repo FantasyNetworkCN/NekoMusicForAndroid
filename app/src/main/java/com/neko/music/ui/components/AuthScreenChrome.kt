@@ -31,7 +31,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -411,10 +410,10 @@ fun AuthPrimaryButton(
             colors = ButtonDefaults.buttonColors(),
         ) {
             if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
+                NekoInlineSkeleton(
+                    width = 74.dp,
+                    height = 12.dp,
                     color = LocalContentColor.current,
-                    strokeWidth = 2.dp,
                 )
             } else {
                 Text(
@@ -452,10 +451,10 @@ fun AuthPrimaryButton(
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
+                NekoInlineSkeleton(
+                    width = 74.dp,
+                    height = 12.dp,
                     color = Color.White,
-                    strokeWidth = 2.dp,
                 )
             } else {
                 Text(

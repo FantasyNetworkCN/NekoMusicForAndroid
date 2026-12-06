@@ -49,7 +49,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -89,6 +88,7 @@ import com.neko.music.R
 import com.neko.music.data.api.QrLoginApi
 import com.neko.music.data.manager.TokenManager
 import com.neko.music.ui.theme.SakuraPink
+import com.neko.music.ui.components.NekoInlineSkeleton
 import java.util.concurrent.Executors
 import kotlin.math.ceil
 import kotlinx.coroutines.Dispatchers
@@ -499,7 +499,11 @@ private fun StageCard(text: String, showSpinner: Boolean) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (showSpinner) {
-                CircularProgressIndicator(color = Color.White)
+                NekoInlineSkeleton(
+                    width = 132.dp,
+                    height = 10.dp,
+                    color = Color.White,
+                )
                 Spacer(modifier = Modifier.height(12.dp))
             }
             Text(

@@ -61,6 +61,8 @@ import com.neko.music.ui.components.GlassSurface
 import com.neko.music.ui.components.LiquidGlassDefaults
 import com.neko.music.ui.components.LocalLiquidLayerBackdrop
 import com.neko.music.ui.components.NekoAdaptivePageContent
+import com.neko.music.ui.components.NekoOverlaySkeleton
+import com.neko.music.ui.components.SkeletonBlock
 import com.neko.music.ui.components.rememberLiquidPageBackdrop
 import com.neko.music.ui.components.AppPageBackgroundImage
 import com.neko.music.ui.components.PlaylistPageDarkTintOverlay
@@ -301,14 +303,10 @@ fun AccountInfoScreen(
 
         // 加载中提示
         if (isLoading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.5f)),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = RoseRed)
-            }
+            NekoOverlaySkeleton(
+                modifier = Modifier.fillMaxSize(),
+                scrimColor = Color.Black.copy(alpha = 0.5f),
+            )
         }
         
         // 成功提示
@@ -727,9 +725,11 @@ fun AvatarCropDialog(
                         .align(Alignment.Center)
                 )
             } else {
-                CircularProgressIndicator(
-                    color = RoseRed,
-                    modifier = Modifier.align(Alignment.Center)
+                SkeletonBlock(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(with(density) { cropSize.toDp() }),
+                    corner = 12.dp,
                 )
             }
         }

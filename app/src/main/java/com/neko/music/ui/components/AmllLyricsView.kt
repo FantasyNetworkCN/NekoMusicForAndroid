@@ -37,7 +37,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -203,8 +202,21 @@ fun AmllLyricsView(
 
     Box(modifier.fillMaxSize()) {
         when {
-            isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = highlightColor)
+            isLoading -> Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+            ) {
+                repeat(6) { index ->
+                    SkeletonBlock(
+                        modifier = Modifier
+                            .fillMaxWidth(if (index % 2 == 0) 0.38f else 0.82f)
+                            .height(if (index % 2 == 0) 10.dp else 19.dp),
+                        color = lyricTextColor,
+                        corner = 9.dp,
+                    )
+                }
             }
             displayLyrics.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.no_lyrics), fontSize = 16.sp, color = lyricTextColor.copy(alpha = 0.45f))

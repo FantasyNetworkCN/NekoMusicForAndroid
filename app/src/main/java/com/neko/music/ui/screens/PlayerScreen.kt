@@ -85,7 +85,6 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import com.neko.music.data.api.CommentApi
 import com.neko.music.data.api.VideoRenderApi
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -186,6 +185,7 @@ import com.neko.music.ui.components.LiquidGlassSlider
 import com.neko.music.ui.components.LocalLiquidLayerBackdrop
 import com.neko.music.ui.components.ShareSheetLiquidSection
 import com.neko.music.ui.components.MoreSheetDragState
+import com.neko.music.ui.components.NekoInlineSkeleton
 import com.neko.music.ui.components.PlayerVolumeModal
 import com.neko.music.ui.components.isLiquidGlassEffectActive
 import com.neko.music.ui.components.rememberLiquidPageBackdrop
@@ -3608,48 +3608,13 @@ private fun MusicLoadingIndicator(
     color: Color,
     modifier: Modifier = Modifier
 ) {
-    val transition = rememberInfiniteTransition(label = "music_loading")
-    val bar1 by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 640, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "music_loading_bar1"
-    )
-    val bar2 by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 640, delayMillis = 140, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "music_loading_bar2"
-    )
-    val bar3 by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 640, delayMillis = 280, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "music_loading_bar3"
-    )
-    Row(
+    NekoInlineSkeleton(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        listOf(bar1, bar2, bar3).forEach { bar ->
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .height(22.dp * (0.42f + bar * 0.58f))
-                    .background(color, RoundedCornerShape(2.dp))
-            )
-        }
-    }
+        width = 24.dp,
+        height = 10.dp,
+        corner = 5.dp,
+        color = color,
+    )
 }
 
 @Composable

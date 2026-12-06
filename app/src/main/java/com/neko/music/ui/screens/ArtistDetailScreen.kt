@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,6 +56,8 @@ import com.neko.music.data.api.MusicApi
 import com.neko.music.data.model.Music
 import com.neko.music.service.MusicPlayerManager
 import com.neko.music.ui.components.GlassSurface
+import com.neko.music.ui.components.SkeletonBlock
+import com.neko.music.ui.components.rememberSkeletonPulse
 import com.neko.music.ui.components.LiquidGlassDefaults
 import com.neko.music.ui.components.LocalLiquidLayerBackdrop
 import com.neko.music.ui.components.NekoAdaptivePageContent
@@ -279,12 +280,12 @@ fun ArtistDetailScreen(
                 ) {
                     when {
                         isLoading -> {
-                            Box(
+                            ArtistDetailSkeleton(
                                 modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(color = RoseRed)
-                            }
+                                glassBg = glassBg,
+                                glassBorder = glassBorder,
+                                glassHighlight = glassHighlight,
+                            )
                         }
 
                         errorMessage != null -> {
@@ -424,6 +425,120 @@ fun ArtistDetailScreen(
                     }
                 }
             }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArtistDetailSkeleton(
+    modifier: Modifier,
+    glassBg: Float,
+    glassBorder: Float,
+    glassHighlight: Float,
+) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val pulse = rememberSkeletonPulse()
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        GlassSurface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            backgroundAlpha = glassBg,
+            borderAlpha = glassBorder,
+            highlightAlpha = glassHighlight,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+                    .alpha(pulse),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SkeletonBlock(
+                    modifier = Modifier
+                        .fillMaxWidth(0.48f)
+                        .height(24.dp),
+                    color = color,
+                    corner = 7.dp,
+                )
+                SkeletonBlock(
+                    modifier = Modifier
+                        .fillMaxWidth(0.30f)
+                        .height(14.dp),
+                    color = color,
+                    corner = 5.dp,
+                )
+            }
+        }
+        GlassSurface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .alpha(pulse),
+            shape = RoundedCornerShape(24.dp),
+            backgroundAlpha = glassBg,
+            borderAlpha = glassBorder,
+            highlightAlpha = glassHighlight,
+        ) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                SkeletonBlock(
+                    modifier = Modifier
+                        .width(112.dp)
+                        .height(16.dp),
+                    color = color,
+                    corner = 7.dp,
+                )
+            }
+        }
+        repeat(4) { index ->
+            GlassSurface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .alpha(pulse),
+                shape = RoundedCornerShape(12.dp),
+                backgroundAlpha = glassBg,
+                borderAlpha = glassBorder,
+                highlightAlpha = glassHighlight,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SkeletonBlock(
+                        modifier = Modifier.size(44.dp),
+                        color = color,
+                        corner = 8.dp,
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        SkeletonBlock(
+                            modifier = Modifier
+                                .fillMaxWidth(if (index % 2 == 0) 0.58f else 0.70f)
+                                .height(13.dp),
+                            color = color,
+                            corner = 5.dp,
+                        )
+                        SkeletonBlock(
+                            modifier = Modifier
+                                .fillMaxWidth(if (index % 2 == 0) 0.34f else 0.44f)
+                                .height(10.dp),
+                            color = color,
+                            corner = 4.dp,
+                        )
+                    }
+                }
             }
         }
     }

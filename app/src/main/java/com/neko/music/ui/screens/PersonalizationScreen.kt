@@ -58,7 +58,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,6 +79,7 @@ import com.neko.music.ui.components.LiquidGlassSlider
 import com.neko.music.ui.components.LiquidGlassUiScale
 import com.neko.music.ui.components.LocalLiquidLayerBackdrop
 import com.neko.music.ui.components.NekoAdaptivePageContent
+import com.neko.music.ui.components.NekoOverlaySkeleton
 import com.neko.music.ui.components.PlaylistPageDarkTintOverlay
 import com.neko.music.ui.components.isLiquidGlassEffectActive
 import com.neko.music.ui.components.rememberLiquidPageBackdrop
@@ -383,14 +383,7 @@ fun PersonalizationScreen(
                                             PlaylistPageDarkTintOverlay(enabled = isDarkChrome)
                                         }
                                         if (isSavingThis) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .background(Color.Black.copy(alpha = 0.35f)),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                CircularProgressIndicator(color = RoseRed)
-                                            }
+                                            NekoOverlaySkeleton(modifier = Modifier.fillMaxSize())
                                         }
                                     }
                                     Row(

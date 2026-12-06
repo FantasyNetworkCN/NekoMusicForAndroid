@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,7 +24,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +60,10 @@ import com.neko.music.ui.components.LiquidGlassDefaults
 import com.neko.music.ui.components.LiquidGlassPanel
 import com.neko.music.ui.components.LocalLiquidLayerBackdrop
 import com.neko.music.ui.components.NekoAdaptivePageContent
+import com.neko.music.ui.components.NekoInlineSkeleton
+import com.neko.music.ui.components.SkeletonBlock
+import com.neko.music.ui.components.rememberSkeletonPulse
+import androidx.compose.ui.draw.alpha
 import com.neko.music.ui.components.VipPill
 import com.neko.music.ui.components.PlaylistPageDarkTintOverlay
 import com.neko.music.ui.components.rememberLiquidPageBackdrop
@@ -175,13 +179,13 @@ fun VipScreen(
                     NekoAdaptivePageContent {
                     when {
                         loading -> {
-                            Column(
+                            VipSkeleton(
                                 modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                CircularProgressIndicator(color = RoseRed)
-                            }
+                                isDarkTheme = isDarkTheme,
+                                heroGlass = heroGlass,
+                                pricingGlass = pricingGlass,
+                                listBottomInset = listBottomInset,
+                            )
                         }
 
                         errorMessage != null -> {
@@ -322,6 +326,129 @@ fun VipScreen(
 }
 
 @Composable
+private fun VipSkeleton(
+    modifier: Modifier,
+    isDarkTheme: Boolean,
+    heroGlass: LiquidGlassPanel,
+    pricingGlass: LiquidGlassPanel,
+    listBottomInset: androidx.compose.ui.unit.Dp,
+) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val pulse = rememberSkeletonPulse()
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 16.dp,
+            bottom = listBottomInset,
+        ),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                backgroundAlpha = heroGlass.tint.background(isDarkTheme),
+                borderAlpha = heroGlass.tint.border(isDarkTheme),
+                highlightAlpha = heroGlass.tint.highlight(isDarkTheme),
+                liquidBlur = heroGlass.liquid.blur,
+                liquidLensHeight = heroGlass.liquid.lensHeight,
+                liquidLensAmount = heroGlass.liquid.lensAmount,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp)
+                        .alpha(pulse),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    SkeletonBlock(
+                        modifier = Modifier
+                            .fillMaxWidth(0.42f)
+                            .height(18.dp),
+                        color = color,
+                        corner = 6.dp,
+                    )
+                    SkeletonBlock(
+                        modifier = Modifier
+                            .fillMaxWidth(0.72f)
+                            .height(13.dp),
+                        color = color,
+                        corner = 4.dp,
+                    )
+                }
+            }
+        }
+        item {
+            SkeletonBlock(
+                modifier = Modifier
+                    .padding(start = 4.dp, bottom = 4.dp)
+                    .width(120.dp)
+                    .height(16.dp)
+                    .alpha(pulse),
+                color = color,
+                corner = 5.dp,
+            )
+        }
+        items(2) {
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                backgroundAlpha = pricingGlass.tint.background(isDarkTheme),
+                borderAlpha = pricingGlass.tint.border(isDarkTheme),
+                highlightAlpha = pricingGlass.tint.highlight(isDarkTheme),
+                liquidBlur = pricingGlass.liquid.blur,
+                liquidLensHeight = pricingGlass.liquid.lensHeight,
+                liquidLensAmount = pricingGlass.liquid.lensAmount,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp)
+                        .alpha(pulse),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        SkeletonBlock(
+                            modifier = Modifier
+                                .width(96.dp)
+                                .height(18.dp),
+                            color = color,
+                            corner = 5.dp,
+                        )
+                        SkeletonBlock(
+                            modifier = Modifier
+                                .width(62.dp)
+                                .height(22.dp),
+                            color = color,
+                            corner = 6.dp,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        repeat(2) {
+                            SkeletonBlock(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp),
+                                color = color,
+                                corner = 12.dp,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun VipStatusHeroCard(
     isVip: Boolean,
     vipExpiresAt: String?,
@@ -457,10 +584,10 @@ private fun VipPricingCard(
                     colors = ButtonDefaults.buttonColors(containerColor = RoseRed)
                 ) {
                     if (paying) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.dp,
-                            color = Color.White
+                        NekoInlineSkeleton(
+                            width = 72.dp,
+                            height = 10.dp,
+                            color = Color.White,
                         )
                     } else {
                         Text(stringResource(R.string.vip_pay_alipay))

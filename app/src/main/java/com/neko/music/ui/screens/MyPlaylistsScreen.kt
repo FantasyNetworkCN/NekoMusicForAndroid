@@ -85,6 +85,8 @@ import com.neko.music.ui.components.GlassSurface
 import com.neko.music.ui.components.LiquidGlassDefaults
 import com.neko.music.ui.components.LocalLiquidLayerBackdrop
 import com.neko.music.ui.components.NekoAdaptivePageContent
+import com.neko.music.ui.components.NekoRowSkeleton
+import com.neko.music.ui.components.NekoInlineSkeleton
 import com.neko.music.ui.components.rememberLiquidPageBackdrop
 import com.neko.music.ui.components.isLiquidGlassEffectActive
 import kotlinx.coroutines.launch
@@ -477,13 +479,14 @@ fun MyPlaylistsScreen(
                 }
 
                 if (isLoading) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(
-                            color = if (isAppDarkTheme()) LightRose else MaterialTheme.colorScheme.primary
-                        )
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        repeat(6) {
+                            NekoRowSkeleton(
+                                rowHeight = if (useLiquidStyle) 80.dp else 72.dp,
+                                spacing = 20.dp,
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                        }
                     }
                 } else if (allPlaylists.isEmpty()) {
                     // 空状态
@@ -1905,7 +1908,7 @@ private fun PlaylistIdDialog(
                                     color = RoseRed,
                                 )
                             } else {
-                                CircularProgressIndicator(color = RoseRed)
+                                NekoInlineSkeleton(width = 160.dp, height = 8.dp)
                             }
                             Text(
                                 text = loadingText,

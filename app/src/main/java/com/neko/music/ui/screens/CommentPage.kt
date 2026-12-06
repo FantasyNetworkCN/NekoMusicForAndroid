@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,7 +37,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -65,6 +66,9 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.neko.music.R
 import com.neko.music.ui.components.NekoAdaptivePageContent
+import com.neko.music.ui.components.SkeletonBlock
+import com.neko.music.ui.components.NekoInlineSkeleton
+import com.neko.music.ui.components.rememberSkeletonPulse
 import com.neko.music.data.api.CommentApi
 import com.neko.music.data.api.CommentItem
 import com.neko.music.data.api.CommentReply
@@ -416,11 +420,7 @@ fun CommentPage(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     when {
-                                        isLoadingMore -> CircularProgressIndicator(
-                                            modifier = Modifier.size(22.dp),
-                                            color = RoseRed,
-                                            strokeWidth = 2.dp,
-                                        )
+                                        isLoadingMore -> CommentLoadingMoreSkeleton(palette = palette)
 
                                         hasMore -> Text(
                                             text = stringResource(id = R.string.comment_load_more),
@@ -508,10 +508,10 @@ fun CommentPage(
                     enabled = !isDeleting,
                 ) {
                     if (isDeleting) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
+                        NekoInlineSkeleton(
+                            width = 34.dp,
+                            height = 9.dp,
                             color = RoseRed,
-                            strokeWidth = 2.dp,
                         )
                     } else {
                         Text(
@@ -536,22 +536,151 @@ fun CommentPage(
 
 @Composable
 private fun CommentLoadingState(palette: CommentPalette) {
-    Box(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
-        contentAlignment = Alignment.Center,
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(24.dp),
-                color = RoseRed,
-                strokeWidth = 2.dp,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = stringResource(id = R.string.loading),
-                fontSize = 12.sp,
+        items(4) {
+            CommentCardSkeleton(palette = palette, showReplies = true)
+        }
+    }
+}
+
+@Composable
+private fun CommentLoadingMoreSkeleton(palette: CommentPalette) {
+    val pulse = rememberSkeletonPulse()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+            .alpha(pulse),
+    ) {
+        SkeletonBlock(
+            modifier = Modifier.size(34.dp),
+            color = palette.tertiary,
+            corner = 17.dp,
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            SkeletonBlock(
+                modifier = Modifier
+                    .fillMaxWidth(0.34f)
+                    .height(11.dp),
                 color = palette.tertiary,
+                corner = 4.dp,
             )
+            SkeletonBlock(
+                modifier = Modifier
+                    .fillMaxWidth(0.78f)
+                    .height(11.dp),
+                color = palette.tertiary,
+                corner = 4.dp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CommentCardSkeleton(
+    palette: CommentPalette,
+    showReplies: Boolean,
+) {
+    val pulse = rememberSkeletonPulse()
+    val cardShape = RoundedCornerShape(22.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(palette.surface)
+            .border(0.6.dp, palette.surfaceBorder, cardShape)
+            .padding(14.dp)
+            .alpha(pulse),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            SkeletonBlock(
+                modifier = Modifier.size(40.dp),
+                color = palette.tertiary,
+                corner = 20.dp,
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                SkeletonBlock(
+                    modifier = Modifier
+                        .fillMaxWidth(0.30f)
+                        .height(12.dp),
+                    color = palette.tertiary,
+                    corner = 4.dp,
+                )
+                SkeletonBlock(
+                    modifier = Modifier
+                        .fillMaxWidth(0.88f)
+                        .height(12.dp),
+                    color = palette.tertiary,
+                    corner = 4.dp,
+                )
+                SkeletonBlock(
+                    modifier = Modifier
+                        .fillMaxWidth(0.58f)
+                        .height(11.dp),
+                    color = palette.tertiary,
+                    corner = 4.dp,
+                )
+                SkeletonBlock(
+                    modifier = Modifier
+                        .fillMaxWidth(0.24f)
+                        .height(9.dp),
+                    color = palette.tertiary,
+                    corner = 4.dp,
+                )
+            }
+        }
+        if (showReplies) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 14.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(palette.replySurface)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                repeat(2) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        SkeletonBlock(
+                            modifier = Modifier.size(28.dp),
+                            color = palette.tertiary,
+                            corner = 14.dp,
+                        )
+                        Spacer(modifier = Modifier.width(9.dp))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            SkeletonBlock(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.28f)
+                                    .height(10.dp),
+                                color = palette.tertiary,
+                                corner = 4.dp,
+                            )
+                            SkeletonBlock(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.66f)
+                                    .height(10.dp),
+                                color = palette.tertiary,
+                                corner = 4.dp,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -983,10 +1112,10 @@ private fun CommentComposer(
                 contentAlignment = Alignment.Center,
             ) {
                 if (isSending) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        color = RoseRed,
-                        strokeWidth = 2.dp,
+                    NekoInlineSkeleton(
+                        width = 24.dp,
+                        height = 8.dp,
+                        color = if (canSend) Color.White else palette.tertiary,
                     )
                 } else {
                     Text(

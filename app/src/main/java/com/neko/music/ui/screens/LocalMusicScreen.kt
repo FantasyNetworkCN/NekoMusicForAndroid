@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,6 +48,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -70,6 +70,9 @@ import com.neko.music.debug.NekoLog as Log
 import com.neko.music.service.MusicPlayerManager
 import com.neko.music.ui.components.AppPageBackgroundImage
 import com.neko.music.ui.components.GlassSurface
+import com.neko.music.ui.components.SkeletonBlock
+import com.neko.music.ui.components.rememberSkeletonPulse
+import com.neko.music.ui.components.NekoInlineSkeleton
 import com.neko.music.ui.components.LiquidGlassDefaults
 import com.neko.music.ui.components.LocalLiquidLayerBackdrop
 import com.neko.music.ui.components.NekoAdaptivePageContent
@@ -238,10 +241,9 @@ fun LocalMusicScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (isLoading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(14.dp),
-                                    color = RoseRed,
-                                    strokeWidth = 2.dp,
+                                NekoInlineSkeleton(
+                                    width = 40.dp,
+                                    height = 8.dp,
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                             }
@@ -331,12 +333,12 @@ fun LocalMusicScreen(
                         }
 
                         isLoading && localMusic.isEmpty() -> {
-                            Box(
+                            LocalMusicSkeleton(
                                 modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator(color = RoseRed)
-                            }
+                                glassBg = glassBg,
+                                glassBorder = glassBorder,
+                                glassHighlight = glassHighlight,
+                            )
                         }
 
                         filteredMusic.isEmpty() -> {
@@ -610,6 +612,71 @@ private fun LocalMusicItem(
                 tint = if (isCurrent) RoseRed else SakuraPink,
                 modifier = Modifier.size(28.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun LocalMusicSkeleton(
+    modifier: Modifier,
+    glassBg: Float,
+    glassBorder: Float,
+    glassHighlight: Float,
+) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val pulse = rememberSkeletonPulse()
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 150.dp),
+    ) {
+        items(6) { index ->
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                backgroundAlpha = glassBg,
+                borderAlpha = glassBorder,
+                highlightAlpha = glassHighlight,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp)
+                        .alpha(pulse),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SkeletonBlock(
+                        modifier = Modifier.size(54.dp),
+                        color = color,
+                        corner = 10.dp,
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        SkeletonBlock(
+                            modifier = Modifier
+                                .fillMaxWidth(if (index % 2 == 0) 0.55f else 0.68f)
+                                .height(15.dp),
+                            color = color,
+                            corner = 5.dp,
+                        )
+                        SkeletonBlock(
+                            modifier = Modifier
+                                .fillMaxWidth(if (index % 2 == 0) 0.34f else 0.44f)
+                                .height(13.dp),
+                            color = color,
+                            corner = 4.dp,
+                        )
+                    }
+                    SkeletonBlock(
+                        modifier = Modifier.size(28.dp),
+                        color = color,
+                        corner = 14.dp,
+                    )
+                }
+            }
         }
     }
 }

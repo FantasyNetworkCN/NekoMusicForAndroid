@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,15 +28,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.dp
 import com.neko.music.R
-import com.neko.music.ui.theme.RoseRed
+import com.neko.music.ui.components.SkeletonBlock
+import com.neko.music.ui.components.rememberSkeletonPulse
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.alpha
 
 /**
  * 在应用内加载 ZPay / 支付宝 H5 收银台，拦截 weixin://、alipays:// 并拉起对应 App。
@@ -121,13 +128,55 @@ fun VipPayWebScreen(
                     }
                 )
                 if (loading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center),
-                        color = RoseRed
-                    )
+                    VipPayWebSkeleton(modifier = Modifier.fillMaxSize())
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun VipPayWebSkeleton(modifier: Modifier) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val pulse = rememberSkeletonPulse()
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 24.dp)
+            .alpha(pulse),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        SkeletonBlock(
+            modifier = Modifier
+                .fillMaxWidth(0.46f)
+                .height(24.dp),
+            color = color,
+            corner = 7.dp,
+        )
+        SkeletonBlock(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(132.dp),
+            color = color,
+            corner = 18.dp,
+        )
+        repeat(3) { index ->
+            SkeletonBlock(
+                modifier = Modifier
+                    .fillMaxWidth(if (index == 2) 0.62f else 0.88f)
+                    .height(12.dp),
+                color = color,
+                corner = 4.dp,
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        SkeletonBlock(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            color = color,
+            corner = 24.dp,
+        )
     }
 }
 

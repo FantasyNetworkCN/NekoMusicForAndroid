@@ -63,7 +63,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -71,6 +70,9 @@ import androidx.compose.material3.MaterialTheme
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.neko.music.ui.components.GlassSurface
+import com.neko.music.ui.components.NekoListSkeleton
+import com.neko.music.ui.components.SkeletonBlock
+import com.neko.music.ui.components.rememberSkeletonPulse
 import com.neko.music.ui.components.LiquidGlassDefaults
 import com.neko.music.ui.components.LocalLiquidLayerBackdrop
 import com.neko.music.ui.components.NekoAdaptivePageContent
@@ -569,6 +571,11 @@ fun PlaylistDetailScreen(
                         )
                     }
 
+                    if (isLoading) {
+                        PlaylistDetailHeaderSkeleton(
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
                     Spacer(modifier = Modifier.height(headerGap))
 
                     Row(
@@ -780,15 +787,16 @@ fun PlaylistDetailScreen(
                         }
                     }
 
+                    }
+
                     if (isLoading) {
-                        Box(
+                        NekoListSkeleton(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 40.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = RoseRed)
-                        }
+                                .weight(1f),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp),
+                            itemCount = 5,
+                        )
                     } else if (errorMessage.isNotEmpty()) {
                         Box(
                             modifier = Modifier
@@ -1724,6 +1732,94 @@ internal fun PlaylistAddToQueueButton(
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
+}
+
+@Composable
+private fun PlaylistDetailHeaderSkeleton(
+    modifier: Modifier,
+    coverSize: androidx.compose.ui.unit.Dp = 120.dp,
+) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val pulse = rememberSkeletonPulse()
+    Column(modifier = modifier) {
+        Spacer(modifier = Modifier.height(16.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .alpha(pulse),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            SkeletonBlock(
+                modifier = Modifier.size(coverSize),
+                color = color,
+                corner = 12.dp,
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                SkeletonBlock(
+                    modifier = Modifier
+                        .fillMaxWidth(0.34f)
+                        .height(13.dp),
+                    color = color,
+                    corner = 4.dp,
+                )
+                SkeletonBlock(
+                    modifier = Modifier
+                        .fillMaxWidth(0.92f)
+                        .height(11.dp),
+                    color = color,
+                    corner = 4.dp,
+                )
+                SkeletonBlock(
+                    modifier = Modifier
+                        .fillMaxWidth(0.68f)
+                        .height(11.dp),
+                    color = color,
+                    corner = 4.dp,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SkeletonBlock(
+                        modifier = Modifier.size(20.dp),
+                        color = color,
+                        corner = 10.dp,
+                    )
+                    SkeletonBlock(
+                        modifier = Modifier
+                            .width(96.dp)
+                            .height(10.dp),
+                        color = color,
+                        corner = 4.dp,
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .alpha(pulse),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            repeat(2) {
+                SkeletonBlock(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(42.dp),
+                    color = color,
+                    corner = 21.dp,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(20.dp))
     }
 }
 

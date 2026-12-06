@@ -53,6 +53,7 @@ import com.neko.music.ui.components.PlaylistPageDarkTintOverlay
 import com.neko.music.ui.components.rememberLiquidPageBackdrop
 import com.neko.music.ui.components.AppPageBackgroundImage
 import com.neko.music.ui.components.GlassSurface
+import com.neko.music.ui.components.NekoInlineSkeleton
 import com.neko.music.ui.components.LiquidGlassDefaults
 import com.neko.music.ui.components.LiquidGlassSlider
 import com.neko.music.ui.components.isLiquidGlassEffectActive
@@ -596,7 +597,7 @@ private fun MusicSourceDialog(
                 },
             ) {
                 if (verifying) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    NekoInlineSkeleton(modifier = Modifier.size(width = 18.dp, height = 10.dp))
                 } else {
                     Text(stringResource(R.string.settings_music_source_verify))
                 }
