@@ -312,7 +312,7 @@ fun BottomSearchButton(
                 imageVector = Icons.Default.Search,
                 contentDescription = stringResource(id = R.string.search),
                 tint = iconColor,
-                modifier = Modifier.size(if (size >= 56.dp) 28.dp else 26.dp),
+                modifier = Modifier.size(22.dp),
             )
         }
     }
