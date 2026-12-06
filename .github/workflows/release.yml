@@ -93,7 +93,7 @@ jobs:
         run: |
           sdkmanager \
             "platform-tools" \
-            "platforms;android-36" \
+            "platforms;android-37.1" \
             "build-tools;36.1.0-rc1"
 
       # =========================

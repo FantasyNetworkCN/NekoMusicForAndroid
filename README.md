@@ -25,6 +25,12 @@ Neko 歌姬计划 Android 客户端基于 Kotlin 与 Jetpack Compose 构建，�
 - **歌单迁移**：支持外部平台歌单链接 / ID 导入并匹配站内曲库。
 - **安装包安全**：只从官方站点或本仓库发布页获取 APK。
 
+### 本地构建
+
+通过 Android Studio 的 SDK Manager 安装 **Android SDK Platform 37.1**
+（`platforms;android-37.1`）；仅安装 37.0 无法通过 Compose 依赖检查。
+配置项目签名后，运行 `./gradlew :app:assembleDebug` 生成调试 APK。
+
 ### NekoAuth 登录
 
 Android 使用系统浏览器完成 NekoAuth 授权，注册、账号中心与找回密码入口也直接打开系统浏览器。

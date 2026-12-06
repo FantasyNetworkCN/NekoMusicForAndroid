@@ -33,6 +33,7 @@ plugins {
 android {
     namespace = "com.neko.music"
     compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "com.neko.music"
