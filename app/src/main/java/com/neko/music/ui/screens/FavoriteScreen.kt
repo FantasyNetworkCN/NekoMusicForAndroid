@@ -55,12 +55,14 @@ import com.neko.music.ui.components.softEdgeFade
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.neko.music.data.api.FavoriteApi
 import com.neko.music.data.manager.TokenManager
+import com.neko.music.data.model.Music
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FavoriteScreen(
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    onAddAllToPlaylist: (List<Music>) -> Unit,
 ) {
     val context = LocalContext.current
     val tokenManager = TokenManager(context)
@@ -197,21 +199,7 @@ fun FavoriteScreen(
     }
 
     val addAllFavoritesToQueue: () -> Unit = {
-        if (filteredFavorites.isNotEmpty()) {
-            scope.launch {
-                filteredFavorites.forEach { favorite ->
-                    playlistManager.addToPlaylist(favorite.toMusic())
-                }
-                Toast.makeText(
-                    context,
-                    context.getString(
-                        R.string.playlist_added_to_queue_format,
-                        filteredFavorites.size
-                    ),
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        }
+        onAddAllToPlaylist(filteredFavorites.map { it.toMusic() })
     }
 
     Box(modifier = Modifier.fillMaxSize()) {

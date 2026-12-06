@@ -81,7 +81,8 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun RecentPlayScreen(
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    onAddAllToPlaylist: (List<Music>) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -127,18 +128,7 @@ fun RecentPlayScreen(
     }
 
     val addAllRecentToQueue: () -> Unit = {
-        if (filteredList.isNotEmpty()) {
-            scope.launch {
-                filteredList.forEach { music ->
-                    playlistManager.addToPlaylist(music)
-                }
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.playlist_added_to_queue_format, filteredList.size),
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        }
+        onAddAllToPlaylist(filteredList)
     }
 
     val removeRecent: (Music) -> Unit = { music ->

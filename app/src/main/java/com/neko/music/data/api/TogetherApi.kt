@@ -20,8 +20,10 @@ import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
+import java.io.IOException
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -104,14 +106,13 @@ data class TogetherJoinData(
 )
 
 @Serializable
-private data class TogetherTicketData(val ticket: String)
-
-@Serializable
 private data class TogetherEnvelope<T>(
     val success: Boolean = false,
     val message: String = "",
     val data: T? = null,
 )
+
+internal class TogetherHttpException(val status: Int, message: String) : IOException(message)
 
 class TogetherApi {
     private val json = Json {
@@ -145,7 +146,7 @@ class TogetherApi {
             header("Authorization", "Bearer $userToken")
         }
         val text = response.body<String>()
-        Log.d("TogetherApi", "createRoom ${response.status} $text${response.protocolLogSuffix()}")
+        Log.d("TogetherApi", "创建一起听房间：${response.status}${response.protocolLogSuffix()}")
         val envelope = json.decodeFromString<TogetherEnvelope<TogetherCreateData>>(text)
         if (!response.status.isSuccess() || !envelope.success) {
             error(envelope.message.ifBlank { "创建一起听房间失败" })
@@ -158,24 +159,15 @@ class TogetherApi {
             header("Authorization", "Bearer $userToken")
         }
         val text = response.body<String>()
-        Log.d("TogetherApi", "joinRoom ${response.status} $text${response.protocolLogSuffix()}")
+        Log.d("TogetherApi", "加入一起听房间：${response.status}${response.protocolLogSuffix()}")
+        if (!response.status.isSuccess()) {
+            val message = runCatching { json.decodeFromString<TogetherEnvelope<TogetherJoinData>>(text) }
+                .getOrNull()?.message.orEmpty().ifBlank { "加入一起听房间失败" }
+            throw TogetherHttpException(response.status.value, message)
+        }
         val envelope = json.decodeFromString<TogetherEnvelope<TogetherJoinData>>(text)
-        if (!response.status.isSuccess() || !envelope.success) {
-            error(envelope.message.ifBlank { "加入一起听房间失败" })
-        }
+        check(envelope.success) { envelope.message.ifBlank { "加入一起听房间失败" } }
         envelope.data ?: error("加入一起听房间失败")
-    }
-
-    suspend fun issueTicket(roomToken: String, userToken: String): Result<String> = runCatching {
-        val response = client.post(UrlConfig.getApiUrl("/api/listen/rooms/$roomToken/ticket")) {
-            header("Authorization", "Bearer $userToken")
-        }
-        val text = response.body<String>()
-        val envelope = json.decodeFromString<TogetherEnvelope<TogetherTicketData>>(text)
-        if (!response.status.isSuccess() || !envelope.success) {
-            error(envelope.message.ifBlank { "获取实时连接凭证失败" })
-        }
-        envelope.data?.ticket ?: error("获取实时连接凭证失败")
     }
 
     suspend fun leaveRoom(roomToken: String, userToken: String) {
@@ -184,7 +176,7 @@ class TogetherApi {
                 header("Authorization", "Bearer $userToken")
             }
         } catch (e: Exception) {
-            Log.w("TogetherApi", "leaveRoom failed${e.protocolLogSuffixOrEmpty()}", e)
+            Log.w("TogetherApi", "离开一起听房间失败${e.protocolLogSuffixOrEmpty()}")
         }
     }
 
@@ -213,7 +205,12 @@ class TogetherApi {
                 }
             }
             try {
-                for (frame in incoming) {
+                while (true) {
+                    // 有时网络切换不会收到关闭帧，以服务端帧（包括时钟响应）判断连接仍然可用。
+                    val received = withTimeoutOrNull(40_000) { incoming.receiveCatching() }
+                        ?: throw IOException("一起听连接等待服务端响应超时")
+                    received.exceptionOrNull()?.let { throw it }
+                    val frame = received.getOrNull() ?: break
                     if (frame !is Frame.Text) continue
                     val text = frame.readText()
                     val event = runCatching {

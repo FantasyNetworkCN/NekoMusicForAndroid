@@ -164,6 +164,7 @@ import com.neko.music.debug.DebugLogOverlayService
 import com.neko.music.data.lan.LanDeviceManager
 import com.neko.music.data.manager.PlaylistManager
 import com.neko.music.data.manager.PrivacyConsentManager
+import com.neko.music.data.manager.TogetherQueueAppendResult
 import com.neko.music.data.manager.TogetherSessionManager
 import com.neko.music.util.UrlConfig
 import com.neko.music.util.AppHaptics
@@ -604,6 +605,31 @@ fun MainScreen() {
     val scope = rememberCoroutineScope()
     val togetherState by TogetherSessionManager.state.collectAsState()
     val togetherActive = togetherState != null
+
+    fun addToPlaybackQueue(musicList: List<Music>) {
+        if (musicList.isEmpty()) return
+        scope.launch {
+            val message = when (val result = TogetherSessionManager.appendMusic(musicList)) {
+                is TogetherQueueAppendResult.Submitted ->
+                    context.getString(R.string.together_queue_submitted_format, result.count)
+                TogetherQueueAppendResult.NoTracks ->
+                    context.getString(R.string.together_queue_no_tracks)
+                TogetherQueueAppendResult.Unavailable ->
+                    context.getString(R.string.together_operation_failed)
+                null -> {
+                    val playable = musicList.filter { it.playable }
+                    if (playable.isEmpty()) {
+                        context.getString(R.string.music_not_playable)
+                    } else {
+                        val playlistManager = PlaylistManager.getInstance(context)
+                        playable.forEach { playlistManager.addToPlaylist(it) }
+                        context.getString(R.string.playlist_added_to_queue_format, playable.size)
+                    }
+                }
+            }
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -1549,7 +1575,8 @@ fun MainScreen() {
                 RecentPlayScreen(
                     onBackClick = {
                         navController.popBackStack()
-                    }
+                    },
+                    onAddAllToPlaylist = ::addToPlaybackQueue,
                 )
             }
             composable("local_music") {
@@ -1566,7 +1593,8 @@ fun MainScreen() {
                 FavoriteScreen(
                     onBackClick = {
                         navController.popBackStack()
-                    }
+                    },
+                    onAddAllToPlaylist = ::addToPlaybackQueue,
                 )
             }
             composable("ranking") {
@@ -1713,22 +1741,7 @@ fun MainScreen() {
                             )
                         }
                     },
-                    onAddAllToPlaylist = { musics ->
-                        scope.launch {
-                            val playlistManager = PlaylistManager.getInstance(context)
-                            musics.filter { it.playable }.forEach { music ->
-                                playlistManager.addToPlaylist(music)
-                            }
-                            Toast.makeText(
-                                context,
-                                context.getString(
-                                    R.string.playlist_added_to_queue_format,
-                                    musics.size
-                                ),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    },
+                    onAddAllToPlaylist = ::addToPlaybackQueue,
                     onPlayAll = { musicList, startIndex ->
                         val clicked = musicList.getOrNull(startIndex)
                         val queue = musicList.filter { it.playable }.map { playlistMusic ->

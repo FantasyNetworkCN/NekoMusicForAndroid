@@ -5,6 +5,7 @@ import com.neko.music.debug.NekoLog as Log
 import com.neko.music.data.api.MusicApi
 import com.neko.music.data.api.TogetherApi
 import com.neko.music.data.api.TogetherEvent
+import com.neko.music.data.api.TogetherHttpException
 import com.neko.music.data.api.TogetherPlayback
 import com.neko.music.data.api.TogetherPlaylist
 import com.neko.music.data.api.TogetherPlaylistItem
@@ -15,7 +16,6 @@ import com.neko.music.service.RoomPlaybackDelegate
 import com.neko.music.util.UrlConfig
 import java.net.URI
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -23,15 +23,36 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+
+private const val MAX_ROOM_PLAYLIST_ITEMS = 200
+
+internal sealed interface TogetherQueueAppendResult {
+    data class Submitted(val count: Int) : TogetherQueueAppendResult
+    data object NoTracks : TogetherQueueAppendResult
+    data object Unavailable : TogetherQueueAppendResult
+}
+
+internal fun TogetherPlaylist.appendableTrackIds(musicList: List<Music>): List<Int> {
+    val existingIds = items.mapTo(mutableSetOf()) { it.track.id }
+    return musicList.asSequence()
+        .filter { it.playable && it.id > 0 && existingIds.add(it.id) }
+        .take((MAX_ROOM_PLAYLIST_ITEMS - items.size).coerceAtLeast(0))
+        .map { it.id }
+        .toList()
+}
 
 data class TogetherRoomViewState(
     val token: String,
@@ -68,12 +89,11 @@ object TogetherSessionManager {
     private var musicApi: MusicApi? = null
     private var playerManager: MusicPlayerManager? = null
     private var connectionJob: Job? = null
-    private var syncJob: Job? = null
     private var outgoing: Channel<String>? = null
-    private var closing = false
+    private var sessionVersion = 0L
     private var serverOffsetMs = 0L
     private var bestClockRttMs = Long.MAX_VALUE
-    private val clockSentAt = ConcurrentHashMap<String, Long>()
+    private val clockSentAt = mutableMapOf<String, Long>()
 
     val isActive: Boolean
         get() = _state.value != null
@@ -99,7 +119,7 @@ object TogetherSessionManager {
             override fun playTracks(musicIds: List<Int>, startIndex: Int) {
                 val ids = musicIds.asSequence()
                     .filter { it > 0 }
-                    .take(200)
+                    .take(MAX_ROOM_PLAYLIST_ITEMS)
                     .toList()
                 if (ids.isEmpty()) return
                 // 兼容尚未部署批量动作的服务端：同一 WS 通道顺序执行清空、逐首加入、起播。
@@ -118,7 +138,9 @@ object TogetherSessionManager {
             }
 
             override fun toggle() = TogetherSessionManager.toggle()
-            override fun pause() = sendControl("playback.pause")
+            override fun pause() {
+                sendControl("playback.pause")
+            }
             override fun next() = TogetherSessionManager.next()
             override fun previous() = TogetherSessionManager.previous()
             override fun seekTo(positionMs: Long) =
@@ -135,35 +157,50 @@ object TogetherSessionManager {
         context: Context,
         userToken: String,
         music: Music,
-    ): Result<String> = runCatching {
-        ensure(context)
-        stopInternal(leaveServer = true)
-        installPlaybackDelegate()
-        closing = false
+    ): Result<String> = changeRoom(context, leavePreviousRoom = true) { version ->
         val created = api!!.createRoom(userToken).getOrThrow()
         val roomToken = URI(created).path.substringAfterLast('/')
-        connect(roomToken, userToken)
-        addMusic(music)
-        sendControl("playback.play")
+        connect(roomToken, userToken, version, initialMusicId = music.id.takeIf { it > 0 })
         created
-    }.onFailure { stopInternal(leaveServer = false) }
+    }
 
     /** 分享链接进入房间；不创建独立页面，现有播放页继续作为唯一操控入口。 */
     suspend fun join(
         context: Context,
         userToken: String,
         roomToken: String,
-    ): Result<Unit> = runCatching {
-        ensure(context)
-        stopInternal(leaveServer = false)
-        installPlaybackDelegate()
-        closing = false
-        connect(roomToken, userToken)
-    }.onFailure { stopInternal(leaveServer = false) }
+    ): Result<Unit> = changeRoom(context, leavePreviousRoom = false) { version ->
+        connect(roomToken, userToken, version)
+    }
 
-    fun addMusic(music: Music) {
-        if (!isActive || music.id <= 0) return
-        sendControl("playlist.add") { put("trackId", music.id) }
+    private suspend fun <T> changeRoom(
+        context: Context,
+        leavePreviousRoom: Boolean,
+        block: suspend (Long) -> T,
+    ): Result<T> {
+        ensure(context)
+        stopInternal(leaveServer = leavePreviousRoom)
+        val version = sessionVersion
+        return runCatching { block(version) }.onFailure {
+            if (version == sessionVersion) stopInternal(leaveServer = false)
+            if (it is CancellationException) throw it
+        }
+    }
+
+    /** 只追加到房间播放列表，不清空曲目或发送播放指令。未加入房间时返回 null。 */
+    internal fun appendMusic(musicList: List<Music>): TogetherQueueAppendResult? {
+        val playlist = _state.value?.playlist ?: return null
+        val ids = playlist.appendableTrackIds(musicList)
+        if (ids.isEmpty()) return TogetherQueueAppendResult.NoTracks
+        if (!_connected.value) return TogetherQueueAppendResult.Unavailable
+
+        var submitted = 0
+        for (id in ids) {
+            if (!sendControl("playlist.add") { put("trackId", id) }) break
+            submitted++
+        }
+        return if (submitted > 0) TogetherQueueAppendResult.Submitted(submitted)
+        else TogetherQueueAppendResult.Unavailable
     }
 
     fun toggle() {
@@ -214,59 +251,110 @@ object TogetherSessionManager {
         stopInternal(leaveServer = true)
     }
 
-    private suspend fun connect(roomToken: String, userToken: String) {
-        bestClockRttMs = Long.MAX_VALUE
-        serverOffsetMs = 0L
-        clockSentAt.clear()
+    private suspend fun connect(roomToken: String, userToken: String, version: Long, initialMusicId: Int? = null) {
+        currentCoroutineContext().ensureActive()
+        if (version != sessionVersion) throw CancellationException()
+        val tokenManager = TokenManager(checkNotNull(appContext))
+        val userId = tokenManager.getUserId()
+        val server = UrlConfig.getBaseUrl()
         val joined = api!!.joinRoom(roomToken, userToken).getOrThrow()
-        applyEvent(joined.room)
-        val channel = Channel<String>(Channel.UNLIMITED)
-        outgoing = channel
-        connectionJob?.cancel()
+        currentCoroutineContext().ensureActive()
+        if (version != sessionVersion) throw CancellationException()
+        _state.value = joined.room.toUiState()
+        _lastError.value = null
+        installPlaybackDelegate()
+        var pendingMusicId = initialMusicId
         connectionJob = scope.launch {
-            var currentTicket = joined.ticket
-            val clockJob = launch {
-                while (isActive && !closing) {
-                    sendClockPing()
-                    delay(15_000)
-                }
-            }
-            try {
-                while (isActive && !closing) {
-                    _connected.value = true
-                    try {
-                        api!!.runSocket(currentTicket, channel) { event -> applyEvent(event) }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        _lastError.value = e.message
-                        Log.w("TogetherSession", "WebSocket disconnected", e)
-                    } finally {
-                        _connected.value = false
+            runTogetherReconnectLoop(
+                initialTicket = joined.ticket,
+                rejoin = {
+                    val token = tokenManager.getToken()
+                    if (token == null || userId != tokenManager.getUserId() || server != UrlConfig.getBaseUrl()) {
+                        throw TogetherHttpException(401, "登录已失效")
                     }
-                    if (!isActive || closing) break
-                    delay(2_000)
-                    currentTicket = api!!.issueTicket(roomToken, userToken).getOrElse {
-                        _lastError.value = it.message
-                        delay(2_000)
-                        return@launch
+                    api!!.joinRoom(roomToken, token).getOrThrow().ticket
+                },
+                connect = { ticket, onSnapshot ->
+                    runRoomSocket(roomToken, ticket, version) {
+                        onSnapshot()
+                        pendingMusicId?.let { id -> sendControl("playback.playTrack") { put("trackId", id) } }
+                        pendingMusicId = null
                     }
-                }
-            } finally {
-                clockJob.cancel()
+                },
+                retryOnFailure = { error ->
+                    val status = (error as? TogetherHttpException)?.status
+                    _lastError.value = error.message
+                    Log.w("TogetherSession", "一起听连接失败：${status?.toString() ?: error.javaClass.simpleName}")
+                    status == null || !isTerminalTogetherJoinStatus(status)
+                },
+            )
+            if (version == sessionVersion) stopInternal(leaveServer = false)
+        }
+    }
+
+    private suspend fun runRoomSocket(
+        roomToken: String,
+        ticket: String,
+        version: Long,
+        onSnapshot: () -> Unit,
+    ) = coroutineScope {
+        // 控制命令只对当前连接有效，断线后不把旧进度或切歌操作带进新连接。
+        val controls = Channel<String>(Channel.UNLIMITED)
+        val syncRequests = Channel<Unit>(Channel.CONFLATED)
+        val clockJob = launch {
+            while (isActive) {
+                delay(15_000)
+                if (outgoing === controls) sendClockPing(controls)
             }
         }
-        syncJob?.cancel()
-        syncJob = scope.launch {
-            while (isActive && !closing) {
-                syncPlayer()
-                delay(1_500)
+        val syncJob = launch {
+            syncRequests.receive()
+            while (isActive) {
+                try {
+                    syncPlayer()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("TogetherSession", "一起听播放状态同步失败：${e.javaClass.simpleName}")
+                }
+                withTimeoutOrNull(1_500) { syncRequests.receive() }
             }
+        }
+        try {
+            api!!.runSocket(ticket, controls) { event ->
+                ensureActive()
+                if (version != sessionVersion) throw CancellationException()
+                if (outgoing !== controls) {
+                    if (event.type != "snapshot" || event.token != roomToken) return@runSocket
+                    bestClockRttMs = Long.MAX_VALUE
+                    serverOffsetMs = 0L
+                    clockSentAt.clear()
+                    applyEvent(event)
+                    outgoing = controls
+                    _connected.value = true
+                    _lastError.value = null
+                    onSnapshot()
+                    sendClockPing(controls)
+                } else {
+                    applyEvent(event)
+                }
+                if (outgoing === controls) syncRequests.trySend(Unit)
+            }
+        } finally {
+            if (outgoing === controls) {
+                outgoing = null
+                _connected.value = false
+                clockSentAt.clear()
+            }
+            clockJob.cancel()
+            syncJob.cancel()
+            controls.cancel()
+            syncRequests.cancel()
         }
     }
 
     private fun applyEvent(event: TogetherEvent) {
-        if (event.serverTime > 0) {
+        if (event.type != "clock" && event.serverTime > 0) {
             serverOffsetMs = event.serverTime - System.currentTimeMillis()
         }
         when (event.type) {
@@ -297,7 +385,6 @@ object TogetherSessionManager {
             }
             "error" -> _lastError.value = event.message ?: event.code
         }
-        scope.launch { syncPlayer() }
     }
 
     private suspend fun syncPlayer() {
@@ -314,6 +401,8 @@ object TogetherSessionManager {
         if (player.currentMusicId.value != track.id) {
             val music = track.toMusic()
             val url = musicApi!!.getMusicFileUrl(music)
+            currentCoroutineContext().ensureActive()
+            if (_state.value?.currentItem?.entryId != item.entryId) return
             player.applyRoomPlayback {
                 player.playMusic(
                     url,
@@ -334,6 +423,7 @@ object TogetherSessionManager {
         // 切歌/加载会耗时，必须拿最新的房间状态重新计算目标进度，不能复用加载前的值。
         val latest = _state.value ?: return
         val latestItem = latest.currentItem ?: return
+        if (latestItem.entryId != item.entryId || player.currentMusicId.value != latestItem.track.id) return
         val nowServer = System.currentTimeMillis() + serverOffsetMs
         val target = if (latest.playback.playing) {
             latest.playback.positionMs +
@@ -350,8 +440,7 @@ object TogetherSessionManager {
         }
     }
 
-    private fun sendClockPing() {
-        val channel = outgoing ?: return
+    private fun sendClockPing(channel: Channel<String>) {
         val requestId = UUID.randomUUID().toString()
         val sentAt = System.currentTimeMillis()
         clockSentAt[requestId] = sentAt
@@ -376,23 +465,22 @@ object TogetherSessionManager {
         if (rtt <= bestClockRttMs || rtt <= bestClockRttMs + 20L) {
             bestClockRttMs = minOf(bestClockRttMs, rtt)
             serverOffsetMs = sampleOffset
-            scope.launch { syncPlayer() }
         }
     }
 
-    private fun sendControl(action: String, extra: JsonObjectBuilder.() -> Unit = {}) {
-        val channel = outgoing ?: return
+    private fun sendControl(action: String, extra: JsonObjectBuilder.() -> Unit = {}): Boolean {
+        val channel = outgoing ?: return false
         val body = buildJsonObject {
             put("type", "control")
             put("action", action)
             put("opId", UUID.randomUUID().toString())
             extra()
         }
-        channel.trySend(body.toString())
+        return channel.trySend(body.toString()).isSuccess
     }
 
     private fun stopInternal(leaveServer: Boolean) {
-        closing = true
+        sessionVersion++
         val token = _state.value?.token
         val userToken = appContext?.let { TokenManager(it).getToken() }
         if (leaveServer && token != null && userToken != null) {
@@ -405,16 +493,14 @@ object TogetherSessionManager {
                 }
             }
         }
-        outgoing?.close()
+        outgoing?.cancel()
         outgoing = null
         connectionJob?.cancel()
         connectionJob = null
-        syncJob?.cancel()
-        syncJob = null
+        clockSentAt.clear()
         _connected.value = false
         _state.value = null
         playerManager?.setRoomPlaybackDelegate(null)
-        closing = false
     }
 
     private fun TogetherEvent.toUiState(): TogetherRoomViewState = TogetherRoomViewState(
