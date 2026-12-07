@@ -229,6 +229,10 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.zxing.core)
 
+    // 首页 Banner 聚合广告
+    implementation(fileTree("libs") { include("*.aar") })
+    implementation(libs.gson)
+
     // 测试相关
     testImplementation(libs.junit)
 }

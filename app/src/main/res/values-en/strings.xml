@@ -98,6 +98,9 @@
     <string name="settings_update_failed">Unable to check. Please try again later</string>
     <string name="settings_privacy_title">Privacy policy</string>
     <string name="settings_privacy_subtitle">Personal data, permissions and contact details</string>
+    <string name="privacy_ads_data_collection">Home banner ads: after you accept the privacy policy, we use the Huijing ad mediation SDK to request and display banner ads. The SDK may process device identifiers, device model, OS version, network status and IP address, placement ID, and ad impression, click and close events for ad delivery, frequency capping, fraud prevention, billing and measurement. Personalized advertising based on user profiles is disabled by default.</string>
+    <string name="privacy_ads_sharing">Advertising services: we use the Huijing ad mediation service, which may serve ads through GDT, Sigmob and other configured ad networks. Those networks may process the advertising information above as necessary. Huijing privacy policy: https://www.showdoc.com.cn/2474466204336934/11043027047640627</string>
+    <string name="privacy_ads_consent_summary">To display the home banner, we start the Huijing ad mediation SDK after you consent and process device identifiers, network and ad interaction data. Personalized advertising is disabled by default.</string>
     <string name="settings_music_source">Music source</string>
     <string name="settings_music_source_url">Server base URL</string>
     <string name="settings_music_source_hint">The target server must publish an AGPL source manifest at /api/music/source and point to its GitHub repository. Non-official sources are rechecked through the GitHub API; remote servers must use HTTPS.</string>

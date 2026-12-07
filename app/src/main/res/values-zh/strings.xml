@@ -98,6 +98,9 @@
     <string name="settings_update_failed">检查失败，请稍后重试</string>
     <string name="settings_privacy_title">隐私政策</string>
     <string name="settings_privacy_subtitle">个人信息处理、权限使用与联系方式</string>
+    <string name="privacy_ads_data_collection">首页广告：在您同意隐私政策后，我们会通过灰鲸聚合广告 SDK 请求并展示 Banner 广告。广告 SDK 可能处理设备标识符、设备型号、操作系统版本、网络状态与 IP 地址、广告位 ID、广告展示、点击和关闭等交互信息，用于投放广告、频次控制、反作弊、计费和效果统计。广告请求默认不启用基于个人画像的个性化推荐。</string>
+    <string name="privacy_ads_sharing">广告服务：我们接入灰鲸网络提供的聚合广告服务，并根据其聚合配置接入广点通、Sigmob 等广告平台。相关广告平台可能在必要范围内处理上述广告信息。灰鲸个人信息保护规则：https://www.showdoc.com.cn/2474466204336934/11043027047640627</string>
+    <string name="privacy_ads_consent_summary">为展示首页 Banner 广告，我们会在您同意后启动灰鲸聚合广告 SDK，并处理设备标识、网络与广告交互信息；默认不启用个性化广告。</string>
     <string name="settings_music_source">音乐连接源</string>
     <string name="settings_music_source_url">服务器基础 URL</string>
     <string name="settings_music_source_hint">目标服务必须在 /api/music/source 公开 AGPL 来源清单，源码地址必须是对应的 GitHub 仓库。非官方源会持续通过 GitHub API 复核；远程地址仅允许 HTTPS。</string>

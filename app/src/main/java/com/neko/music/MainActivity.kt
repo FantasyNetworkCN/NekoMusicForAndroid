@@ -109,6 +109,7 @@ import coil3.size.Precision
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.neko.music.ads.NekoAds
 import com.neko.music.data.model.Music
 import com.neko.music.service.MusicPlayerManager
 import com.neko.music.ui.components.BottomNavigationBar
@@ -295,6 +296,7 @@ class MainActivity : ComponentActivity() {
         if (!appServicesStarted) {
             MusicPlayerService.startService(this)
             checkAndStartServices()
+            NekoAds.initialize(application)
             appServicesStarted = true
         }
         if (BuildConfig.DEBUG) {
@@ -555,6 +557,16 @@ private fun PrivacyConsentScreen(
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = "请先阅读并同意《隐私政策》。如果您不同意，我们将不会进入应用主界面，也不会启动播放、桌面歌词或 deep link 处理等主流程。",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 14.sp,
+                lineHeight = 22.sp,
+                textAlign = TextAlign.Start,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = androidx.compose.ui.res.stringResource(
+                    id = R.string.privacy_ads_consent_summary
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 14.sp,
                 lineHeight = 22.sp,

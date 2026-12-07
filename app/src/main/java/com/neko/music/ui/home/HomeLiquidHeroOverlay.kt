@@ -62,6 +62,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.neko.music.R
+import com.neko.music.ads.HomeBannerAd
 import com.neko.music.data.api.MusicApi
 import com.neko.music.data.model.Music
 import com.neko.music.ui.components.GlassSurface
@@ -124,9 +125,9 @@ fun HomeLiquidHeroOverlay(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(key = "home_header") {
-                Box(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.TopCenter,
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     HomeHeader(
                         isDarkHome = isDarkHome,
@@ -134,6 +135,12 @@ fun HomeLiquidHeroOverlay(
                         secondaryColor = secondaryColor,
                         titleShadow = titleShadow,
                         horizontalPadding = horizontalPadding,
+                    )
+                    HomeBannerAd(
+                        modifier = Modifier
+                            .widthIn(max = NekoMediaContentWidth)
+                            .fillMaxWidth()
+                            .padding(horizontal = horizontalPadding),
                     )
                 }
             }

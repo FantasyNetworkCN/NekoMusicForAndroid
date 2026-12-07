@@ -7,7 +7,7 @@ object PrivacyConsentManager {
     private const val KEY_ACCEPTED_VERSION = "accepted_version"
     private const val KEY_ACCEPTED_AT = "accepted_at"
 
-    const val CURRENT_VERSION = 20260621
+    const val CURRENT_VERSION = 20261207
 
     fun hasAccepted(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
