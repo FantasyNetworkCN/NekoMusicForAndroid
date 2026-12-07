@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.neko.music.config.AppConfig
+import com.neko.music.ads.NekoAds
 import com.neko.music.ui.icons.NekoIcon
 import com.neko.music.ui.icons.NekoSymbol
 import com.neko.music.ui.icons.NekoSymbolIcon
@@ -253,6 +254,9 @@ fun SettingsScreen(
         SettingsSearchEntry(SettingsEntryId.MusicSource, SettingsSectionId.App,
             stringResource(R.string.settings_music_source), currentMusicSource, appTitle,
             "音乐 连接源 服务器 url AGPL 开源 music source server"),
+        SettingsSearchEntry(SettingsEntryId.Ads, SettingsSectionId.App,
+            stringResource(R.string.settings_ads_title), stringResource(R.string.settings_ads_subtitle), appTitle,
+            "广告 ads banner 推荐 个性化 advertising"),
         SettingsSearchEntry(SettingsEntryId.AudioFocus, SettingsSectionId.Playback,
             stringResource(R.string.focus_lock), stringResource(R.string.focus_lock_subtitle), playbackTitle, "焦点 播放 focus audio playback"),
         SettingsSearchEntry(SettingsEntryId.StemSeparation, SettingsSectionId.Playback,
@@ -375,6 +379,13 @@ fun SettingsScreen(
                                                     SettingsEntryId.MusicSource -> SettingItem(
                                                         NekoSymbol.RadioWaves, item.title, item.subtitle,
                                                         showSeparator = separator, onClick = { showMusicSourceDialog = true },
+                                                    )
+                                                    SettingsEntryId.Ads -> SettingSwitchItem(
+                                                        NekoSymbol.Sparkles, item.title, item.subtitle,
+                                                        checked = NekoAds.adsEnabled, showSeparator = separator,
+                                                        onCheckedChange = { enabled ->
+                                                            NekoAds.setAdsEnabled(context, enabled)
+                                                        },
                                                     )
                                                     SettingsEntryId.AudioFocus -> SettingSwitchItem(
                                                         NekoSymbol.Volume, item.title, item.subtitle,

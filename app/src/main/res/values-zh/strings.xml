@@ -108,6 +108,8 @@
     <string name="settings_music_source_verify">校验并切换</string>
     <string name="settings_music_source_reset">恢复默认</string>
     <string name="settings_music_source_failed">校验失败，请确认目标服务可访问且已履行 AGPL 开源义务。</string>
+    <string name="settings_ads_title">显示广告</string>
+    <string name="settings_ads_subtitle">在首页、榜单、歌单和搜索结果等页面展示广告；关闭后立即隐藏并停止加载新广告。</string>
     <string name="general">通用</string>
     <string name="haptics_section">振动触感</string>
     <string name="haptics_enabled">触感反馈</string>

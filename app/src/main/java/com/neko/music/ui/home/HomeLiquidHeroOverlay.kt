@@ -62,7 +62,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.neko.music.R
-import com.neko.music.ads.HomeBannerAd
+import com.neko.music.ads.NekoBannerAd
 import com.neko.music.data.api.MusicApi
 import com.neko.music.data.model.Music
 import com.neko.music.ui.components.GlassSurface
@@ -136,7 +136,7 @@ fun HomeLiquidHeroOverlay(
                         titleShadow = titleShadow,
                         horizontalPadding = horizontalPadding,
                     )
-                    HomeBannerAd(
+                    NekoBannerAd(
                         modifier = Modifier
                             .widthIn(max = NekoMediaContentWidth)
                             .fillMaxWidth()
@@ -165,9 +165,9 @@ fun HomeLiquidHeroOverlay(
             }
 
             item(key = "home_recommended") {
-                Box(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.TopCenter,
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     HomeRecommendedPanel(
                         state = state,
@@ -180,6 +180,12 @@ fun HomeLiquidHeroOverlay(
                         onNavigateToPlaylist = onNavigateToPlaylist,
                         onNavigateToRanking = onNavigateToRanking,
                         onNavigateToLatest = onNavigateToLatest,
+                    )
+                    NekoBannerAd(
+                        modifier = Modifier
+                            .widthIn(max = NekoMediaContentWidth)
+                            .fillMaxWidth()
+                            .padding(horizontal = horizontalPadding),
                     )
                 }
             }

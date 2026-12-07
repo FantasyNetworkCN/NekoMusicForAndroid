@@ -108,6 +108,8 @@
     <string name="settings_music_source_verify">Verify and switch</string>
     <string name="settings_music_source_reset">Use default</string>
     <string name="settings_music_source_failed">Verification failed. Make sure the server is reachable and declares its AGPL source availability.</string>
+    <string name="settings_ads_title">Show ads</string>
+    <string name="settings_ads_subtitle">Display ads on Home, rankings, playlists, search results and other content pages. Turning this off hides them immediately and stops new ad requests.</string>
     <string name="general">General</string>
     <string name="haptics_section">Haptics</string>
     <string name="haptics_enabled">Haptic feedback</string>

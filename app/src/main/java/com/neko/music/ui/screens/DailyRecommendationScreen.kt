@@ -75,6 +75,7 @@ import coil3.request.ImageRequest
 import java.text.DateFormat
 import java.util.Date
 import com.neko.music.R
+import com.neko.music.ads.NekoBannerAd
 import com.neko.music.data.api.MusicApi
 import com.neko.music.data.manager.PlaylistManager
 import com.neko.music.data.manager.TokenManager
@@ -319,6 +320,9 @@ fun DailyRecommendationScreen(
                                         isDark = isDark,
                                         onClick = { playMusicAndNavigate(music) }
                                     )
+                                }
+                                item(key = "daily-banner") {
+                                    NekoBannerAd(modifier = Modifier.fillMaxWidth())
                                 }
                             }
 

@@ -122,6 +122,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.neko.music.R
+import com.neko.music.ads.NekoBannerAd
 import com.neko.music.data.api.FavoriteApi
 import com.neko.music.data.api.PlaylistApi
 import com.neko.music.data.api.PlaylistMusic
@@ -889,6 +890,9 @@ fun PlaylistDetailScreen(
                                         showDeleteButton = isOwner && !batchMode,
                                         liquidGlass = liquidGlass,
                                     )
+                                }
+                                item(key = "playlist-detail-banner") {
+                                    NekoBannerAd(modifier = Modifier.fillMaxWidth())
                                 }
                             }
                             if (isOwnPlaylist && batchMode) {

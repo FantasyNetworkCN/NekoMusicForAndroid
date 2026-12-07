@@ -5,7 +5,7 @@ internal enum class SettingsSectionId {
 }
 
 internal enum class SettingsEntryId {
-    Appearance, Lyrics, Language, MusicSource, CacheEnabled, CacheManagement, AudioFocus,
+    Appearance, Lyrics, Language, MusicSource, Ads, CacheEnabled, CacheManagement, AudioFocus,
     StemSeparation, Haptics, Privacy, Update,
 }
 

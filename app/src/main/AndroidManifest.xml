@@ -215,7 +215,7 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- 广点通广告下载所需的文件共享入口 -->
+        <!-- 广点通 SDK 初始化与文件分享所需的 Provider -->
         <provider
             android:name="com.qq.e.comm.GDTFileProvider"
             android:authorities="${applicationId}.gdt.fileprovider"

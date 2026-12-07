@@ -41,6 +41,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.neko.music.R
+import com.neko.music.ads.NekoBannerAd
 import com.neko.music.util.UrlConfig
 import com.neko.music.ui.theme.*
 import com.neko.music.data.manager.AppBackgroundKind
@@ -220,6 +221,10 @@ fun MineScreen(
                                 )
                             }
                         }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        NekoBannerAd(modifier = Modifier.fillMaxWidth())
 
                         Spacer(modifier = Modifier.height(12.dp))
 
