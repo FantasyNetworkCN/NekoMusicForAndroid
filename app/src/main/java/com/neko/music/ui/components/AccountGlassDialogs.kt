@@ -16,14 +16,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,8 +42,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -269,6 +270,7 @@ fun LogoutGlassDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChangePasswordGlassDialog(
     sampleBackdrop: LayerBackdrop,
@@ -302,6 +304,18 @@ fun ChangePasswordGlassDialog(
     var showConfirmPassword by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isUpdating by remember { mutableStateOf(false) }
+    val oldPasswordState = rememberSyncedTextFieldState(oldPassword) {
+        oldPassword = it
+        errorMessage = null
+    }
+    val newPasswordState = rememberSyncedTextFieldState(newPassword) {
+        newPassword = it
+        errorMessage = null
+    }
+    val confirmPasswordState = rememberSyncedTextFieldState(confirmPassword) {
+        confirmPassword = it
+        errorMessage = null
+    }
 
     suspend fun validateAndConfirm() {
         when {
@@ -347,15 +361,14 @@ fun ChangePasswordGlassDialog(
                 )
                 Spacer(modifier = Modifier.height(20.dp))
 
-                OutlinedTextField(
-                    value = oldPassword,
-                    onValueChange = {
-                        oldPassword = it
-                        errorMessage = null
-                    },
+                OutlinedSecureTextField(
+                    state = oldPasswordState,
                     label = { Text(stringResource(id = R.string.old_password)) },
-                    singleLine = true,
-                    visualTransformation = if (showOldPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    textObfuscationMode = if (showOldPassword) {
+                        TextObfuscationMode.Visible
+                    } else {
+                        TextObfuscationMode.Hidden
+                    },
                     trailingIcon = {
                         IconButton(onClick = { showOldPassword = !showOldPassword }) {
                             NekoIcon(
@@ -375,15 +388,14 @@ fun ChangePasswordGlassDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                OutlinedTextField(
-                    value = newPassword,
-                    onValueChange = {
-                        newPassword = it
-                        errorMessage = null
-                    },
+                OutlinedSecureTextField(
+                    state = newPasswordState,
                     label = { Text(stringResource(id = R.string.new_password)) },
-                    singleLine = true,
-                    visualTransformation = if (showNewPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    textObfuscationMode = if (showNewPassword) {
+                        TextObfuscationMode.Visible
+                    } else {
+                        TextObfuscationMode.Hidden
+                    },
                     trailingIcon = {
                         IconButton(onClick = { showNewPassword = !showNewPassword }) {
                             NekoIcon(
@@ -403,15 +415,14 @@ fun ChangePasswordGlassDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                OutlinedTextField(
-                    value = confirmPassword,
-                    onValueChange = {
-                        confirmPassword = it
-                        errorMessage = null
-                    },
+                OutlinedSecureTextField(
+                    state = confirmPasswordState,
                     label = { Text(stringResource(id = R.string.confirm_new_password)) },
-                    singleLine = true,
-                    visualTransformation = if (showConfirmPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    textObfuscationMode = if (showConfirmPassword) {
+                        TextObfuscationMode.Visible
+                    } else {
+                        TextObfuscationMode.Hidden
+                    },
                     trailingIcon = {
                         IconButton(onClick = { showConfirmPassword = !showConfirmPassword }) {
                             NekoIcon(

@@ -23,8 +23,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -56,7 +57,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -292,7 +292,8 @@ fun AuthGlassTextField(
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
+    isPassword: Boolean = false,
+    revealPassword: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     autofillType: ContentType? = null,
     singleLine: Boolean = true,
@@ -328,20 +329,36 @@ fun AuthGlassTextField(
                 letterSpacing = 0.6.sp,
             )
             Spacer(modifier = Modifier.height(2.dp))
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                enabled = enabled,
-                singleLine = singleLine,
-                textStyle = TextStyle(color = textColor, fontSize = 16.sp),
-                cursorBrush = SolidColor(RoseRed),
-                visualTransformation = visualTransformation,
-                keyboardOptions = keyboardOptions,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onFocusChanged { focused = it.isFocused }
-                    .then(autofillType?.let { Modifier.contentType(it) } ?: Modifier),
-            )
+            val fieldModifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { focused = it.isFocused }
+                .then(autofillType?.let { Modifier.contentType(it) } ?: Modifier)
+            if (isPassword) {
+                BasicSecureTextField(
+                    state = rememberSyncedTextFieldState(value, onValueChange),
+                    enabled = enabled,
+                    textStyle = TextStyle(color = textColor, fontSize = 16.sp),
+                    cursorBrush = SolidColor(RoseRed),
+                    keyboardOptions = keyboardOptions,
+                    textObfuscationMode = if (revealPassword) {
+                        TextObfuscationMode.Visible
+                    } else {
+                        TextObfuscationMode.Hidden
+                    },
+                    modifier = fieldModifier,
+                )
+            } else {
+                NekoBasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    enabled = enabled,
+                    singleLine = singleLine,
+                    textStyle = TextStyle(color = textColor, fontSize = 16.sp),
+                    cursorBrush = SolidColor(RoseRed),
+                    keyboardOptions = keyboardOptions,
+                    modifier = fieldModifier,
+                )
+            }
         }
         if (trailingIcon != null) {
             Spacer(modifier = Modifier.width(8.dp))

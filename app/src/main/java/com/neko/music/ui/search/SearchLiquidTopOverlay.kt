@@ -31,8 +31,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -47,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -71,8 +68,8 @@ import com.neko.music.ui.components.LiquidGlassDefaults
 import com.neko.music.ui.components.LiquidTabStrip
 import com.neko.music.ui.components.LocalLiquidLayerBackdrop
 import com.neko.music.ui.components.LocalLiquidTabScale
+import com.neko.music.ui.components.NekoBasicTextField
 import com.neko.music.ui.components.isLiquidGlassEffectActive
-import com.neko.music.ui.theme.RoseRed
 import com.neko.music.ui.theme.isAppDarkTheme
 
 @Composable
@@ -176,7 +173,7 @@ fun SearchLiquidTopOverlay(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        BasicTextField(
+                        NekoBasicTextField(
                             value = state.searchQuery,
                             onValueChange = { state.searchQuery = it },
                             modifier = Modifier.fillMaxWidth(),
@@ -185,14 +182,11 @@ fun SearchLiquidTopOverlay(
                                 fontSize = 15.sp,
                             ),
                             singleLine = true,
-                            cursorBrush = SolidColor(RoseRed),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(
-                                onSearch = {
-                                    state.onImeSearchAction()
-                                    focusManager.clearFocus()
-                                },
-                            ),
+                            onKeyboardAction = {
+                                state.onImeSearchAction()
+                                focusManager.clearFocus()
+                            },
                         )
                     }
                     AnimatedVisibility(

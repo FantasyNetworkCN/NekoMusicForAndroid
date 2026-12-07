@@ -8,9 +8,9 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.IBinder
-import androidx.core.app.NotificationCompat
 import com.neko.music.data.manager.TogetherSessionManager
 import com.neko.music.service.MusicPlayerManager
 import kotlinx.coroutines.CoroutineScope
@@ -254,6 +254,7 @@ class MusicPlayerService : Service() {
         }
     }
 
+    @Suppress("DEPRECATION") // Android 7.x 没有带 Channel 的通知构造器，仍须保留兼容分支。
     private fun createMusicNotification(): Notification {
         val title = playerManager.currentMusicTitle.value ?: "Neko歌姬计划"
         val artist = playerManager.currentMusicArtist.value ?: ""
@@ -331,45 +332,64 @@ class MusicPlayerService : Service() {
 
         // 获取 MediaSession Token
         val mediaSessionToken = playerManager.getMediaSessionToken()
+        val mediaStyle = Notification.MediaStyle()
+            .setShowActionsInCompactView(0, 1, 2)
+        (mediaSessionToken?.token as? android.media.session.MediaSession.Token)
+            ?.let(mediaStyle::setMediaSession)
 
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            Notification.Builder(this)
+        }
+        // HyperOS lock-screen media controls reliably consume the notification
+        // large icon, while remote album-art URIs are not always fetched.
+        playerManager.getCurrentMediaArtwork()?.let(builder::setLargeIcon)
+
+        return builder
             .setContentTitle(title)
             .setContentText(contentText)
             .setSmallIcon(R.drawable.music)
-            // HyperOS lock-screen media controls reliably consume the notification
-            // large icon, while remote album-art URIs are not always fetched.
-            .setLargeIcon(playerManager.getCurrentMediaArtwork())
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(pendingIntent)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(android.app.Notification.CATEGORY_TRANSPORT)
             // 添加 MediaStyle 以显示播放控制按钮
-            .setStyle(
-                androidx.media.app.NotificationCompat.MediaStyle()
-                    .setMediaSession(mediaSessionToken)
-                    .setShowActionsInCompactView(0, 1, 2, 3) // 在紧凑视图显示4个按钮（上一首、播放/暂停、下一首、词）
-                    .setShowCancelButton(false)
-            )
+            .setStyle(mediaStyle)
             // 添加播放控制按钮
             .addAction(
-                android.R.drawable.ic_media_previous,
-                "上一首",
-                previousPendingIntent
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, android.R.drawable.ic_media_previous),
+                    "上一首",
+                    previousPendingIntent,
+                ).build()
             )
             .addAction(
-                if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
-                if (isPlaying) "暂停" else "播放",
-                playPausePendingIntent
+                Notification.Action.Builder(
+                    Icon.createWithResource(
+                        this,
+                        if (isPlaying) {
+                            android.R.drawable.ic_media_pause
+                        } else {
+                            android.R.drawable.ic_media_play
+                        },
+                    ),
+                    if (isPlaying) "暂停" else "播放",
+                    playPausePendingIntent,
+                ).build()
             )
             .addAction(
-                android.R.drawable.ic_media_next,
-                "下一首",
-                nextPendingIntent
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, android.R.drawable.ic_media_next),
+                    "下一首",
+                    nextPendingIntent,
+                ).build()
             )
             .addAction(
-                R.drawable.ic_lyric_toggle,
-                "词",
-                lyricPendingIntent
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, R.drawable.ic_lyric_toggle),
+                    "词",
+                    lyricPendingIntent,
+                ).build()
             )
             .build()
     }

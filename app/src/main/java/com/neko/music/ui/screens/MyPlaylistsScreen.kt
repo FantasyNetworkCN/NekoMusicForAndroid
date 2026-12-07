@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -86,6 +85,7 @@ import com.neko.music.ui.components.GlassSurface
 import com.neko.music.ui.components.LiquidGlassDefaults
 import com.neko.music.ui.components.LocalLiquidLayerBackdrop
 import com.neko.music.ui.components.NekoAdaptivePageContent
+import com.neko.music.ui.components.NekoBasicTextField
 import com.neko.music.ui.components.NekoRowSkeleton
 import com.neko.music.ui.components.NekoInlineSkeleton
 import com.neko.music.ui.components.rememberLiquidPageBackdrop
@@ -1761,7 +1761,7 @@ private fun PlaylistIdDialog(
                         if (playlistId.isEmpty()) {
                             Text(text = idHint, fontSize = 17.sp, color = placeholderColor)
                         }
-                        BasicTextField(
+                        NekoBasicTextField(
                             value = playlistId,
                             onValueChange = onIdChange,
                             modifier = Modifier.fillMaxWidth(),
@@ -1817,7 +1817,7 @@ private fun PlaylistIdDialog(
                             if (newPlaylistName.isEmpty()) {
                                 Text(text = newNameHint, fontSize = 16.sp, color = placeholderColor)
                             }
-                            BasicTextField(
+                            NekoBasicTextField(
                                 value = newPlaylistName,
                                 onValueChange = onNewPlaylistNameChange,
                                 modifier = Modifier.fillMaxWidth(),
@@ -2194,7 +2194,7 @@ fun PlaylistDialog(
                                     color = placeholderColor,
                                 )
                             }
-                            BasicTextField(
+                            NekoBasicTextField(
                                 value = playlistName,
                                 onValueChange = onNameChange,
                                 modifier = Modifier.fillMaxWidth(),

@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
@@ -66,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.neko.music.R
 import com.neko.music.ui.components.NekoAdaptivePageContent
+import com.neko.music.ui.components.NekoBasicTextField
 import com.neko.music.ui.components.SkeletonBlock
 import com.neko.music.ui.components.NekoInlineSkeleton
 import com.neko.music.ui.components.rememberSkeletonPulse
@@ -1087,11 +1087,11 @@ private fun CommentComposer(
                         color = palette.tertiary,
                     )
                 }
-                BasicTextField(
+                NekoBasicTextField(
                     value = draft,
-                    onValueChange = { value ->
-                        if (value.length <= COMMENT_MAX_LENGTH) onDraftChange(value)
-                    },
+                    onValueChange = onDraftChange,
+                    singleLine = false,
+                    maxLength = COMMENT_MAX_LENGTH,
                     textStyle = TextStyle(
                         fontSize = 13.5.sp,
                         lineHeight = 19.sp,

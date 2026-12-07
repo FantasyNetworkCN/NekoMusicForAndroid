@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -35,7 +33,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -53,6 +50,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.neko.music.ui.components.NekoBasicTextField
 import com.neko.music.R
 import com.neko.music.ui.components.GlassSurface
 import com.neko.music.ui.components.NekoInlineSkeleton
@@ -277,15 +275,14 @@ internal fun SettingsSearchField(value: String, onValueChange: (String) -> Unit)
         ) {
             NekoSymbolIcon(NekoSymbol.Search, null, Modifier.size(20.dp), scheme.onSurfaceVariant)
             Spacer(Modifier.width(12.dp))
-            BasicTextField(
+            NekoBasicTextField(
                 value = value,
                 onValueChange = onValueChange,
                 modifier = Modifier.weight(1f).semantics { contentDescription = placeholder },
                 singleLine = true,
                 textStyle = TextStyle(color = scheme.onSurface, fontSize = 16.sp),
-                cursorBrush = SolidColor(scheme.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                onKeyboardAction = { keyboard?.hide() },
                 decorationBox = { field ->
                     Box {
                         if (value.isEmpty()) Text(placeholder, color = scheme.onSurfaceVariant, fontSize = 16.sp)
