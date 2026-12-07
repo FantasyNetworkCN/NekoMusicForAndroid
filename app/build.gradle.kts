@@ -65,7 +65,8 @@ android {
             excludes += "/META-INF/INDEX.LIST"
         }
         jniLibs {
-            useLegacyPackaging = false
+            // 压缩 APK 内的 so 文件，安装时由系统解压；优先减小安装包体积。
+            useLegacyPackaging = true
         }
     }
 
