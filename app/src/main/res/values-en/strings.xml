@@ -98,9 +98,9 @@
     <string name="settings_update_failed">Unable to check. Please try again later</string>
     <string name="settings_privacy_title">Privacy policy</string>
     <string name="settings_privacy_subtitle">Personal data, permissions and contact details</string>
-    <string name="privacy_ads_data_collection">Advertising: after you accept the privacy policy, we use the Huijing ad mediation SDK to display banner ads and optional playback interstitials. Playback interstitials are shown only after a probability-based prompt and your consent. The SDK may process device identifiers, device model, OS version, network status and IP address, placement ID, and ad impression, click and close events for ad delivery, frequency capping, fraud prevention, billing and measurement. Personalized advertising based on user profiles is disabled by default.</string>
+    <string name="privacy_ads_data_collection">Advertising: after you accept the privacy policy, we use the Huijing ad mediation SDK to display banner ads, optional playback interstitials, and rewarded videos on the VIP page. Playback interstitials are shown only after a probability-based prompt and your consent; rewarded videos are shown only after you tap them. The SDK may process device identifiers, device model, OS version, network status and IP address, placement ID, and ad impression, click and close events for ad delivery, frequency capping, fraud prevention, billing and measurement. To verify VIP rewards, ad requests also include your site user ID, and reward verification is handled by a server callback. Personalized advertising based on user profiles is disabled by default.</string>
     <string name="privacy_ads_sharing">Advertising services: we use the Huijing ad mediation service, which may serve ads through GDT, Sigmob and other configured ad networks. Those networks may process the advertising information above as necessary. Huijing privacy policy: https://www.showdoc.com.cn/2474466204336934/11043027047640627</string>
-    <string name="privacy_ads_consent_summary">To display banners and optional playback interstitials, we start the Huijing ad mediation SDK after you consent and process device identifiers, network and ad interaction data. Interstitials ask for your consent first. Personalized advertising is disabled by default.</string>
+    <string name="privacy_ads_consent_summary">To display banners, optional playback interstitials, and VIP rewarded videos you choose to watch, we start the Huijing ad mediation SDK after you consent and process device identifiers, network and ad interaction data. Interstitials ask for your consent first. Personalized advertising is disabled by default.</string>
     <string name="settings_music_source">Music source</string>
     <string name="settings_music_source_url">Server base URL</string>
     <string name="settings_music_source_hint">The target server must publish an AGPL source manifest at /api/music/source and point to its GitHub repository. Non-official sources are rechecked through the GitHub API; remote servers must use HTTPS.</string>
@@ -776,6 +776,13 @@
     <string name="vip_pay_wechat">WeChat Pay</string>
     <string name="vip_choose_plan">Choose a plan</string>
     <string name="vip_member_benefits">Longer videos, optional watermark removal, and more</string>
+    <string name="vip_reward_title">Watch an ad for 30 minutes of VIP</string>
+    <string name="vip_reward_subtitle">Watch a complete rewarded video to add 30 minutes of VIP. This can be repeated without a daily limit. Rewards are credited after server verification.</string>
+    <string name="vip_reward_watch">Watch video +30 min</string>
+    <string name="vip_reward_completed">Ad completed. VIP will be credited automatically after server verification.</string>
+    <string name="vip_reward_pending">The reward is being verified. If it is not credited yet, reopen the VIP Center shortly.</string>
+    <string name="vip_reward_unavailable">The ad is temporarily unavailable. Please try again later.</string>
+    <string name="vip_reward_account_unavailable">Account information is not ready. Please try again shortly.</string>
 
     <string name="video_render_button">Create share video</string>
     <string name="video_render_button_busy">Rendering…</string>

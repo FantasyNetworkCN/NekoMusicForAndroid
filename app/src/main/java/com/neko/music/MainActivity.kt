@@ -111,6 +111,7 @@ import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.neko.music.ads.NekoAds
 import com.neko.music.ads.NekoInterstitialAds
+import com.neko.music.ads.NekoRewardVideo
 import com.neko.music.data.model.Music
 import com.neko.music.service.MusicPlayerManager
 import com.neko.music.ui.components.BottomNavigationBar
@@ -501,6 +502,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         NekoInterstitialAds.release()
+        NekoRewardVideo.release()
         super.onDestroy()
     }
 

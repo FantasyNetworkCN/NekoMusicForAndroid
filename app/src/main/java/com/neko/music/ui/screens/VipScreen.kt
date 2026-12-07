@@ -1,5 +1,8 @@
 package com.neko.music.ui.screens
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import com.neko.music.ui.icons.NekoIcon
 
 import androidx.compose.foundation.Image
@@ -33,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.neko.music.R
+import com.neko.music.ads.NekoAds
+import com.neko.music.ads.NekoRewardVideo
 import com.neko.music.data.api.PlaylistApi
 import com.neko.music.data.api.VipApi
 import com.neko.music.data.api.VipPricingItem
@@ -70,6 +76,7 @@ import com.neko.music.ui.components.rememberLiquidPageBackdrop
 import com.neko.music.ui.components.AppPageBackgroundImage
 import com.neko.music.ui.theme.RoseRed
 import com.neko.music.util.PayLauncher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,6 +98,11 @@ fun VipScreen(
     var isVip by remember { mutableStateOf(tokenManager.isVip()) }
     var vipExpiresAt by remember { mutableStateOf(tokenManager.getVipExpiresAt()) }
     var payWeb by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var rewardLoading by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        onDispose { NekoRewardVideo.release() }
+    }
 
     val scheme = MaterialTheme.colorScheme
     val isDarkTheme = isAppDarkTheme()
@@ -237,6 +249,87 @@ fun VipScreen(
                                         glass = heroGlass
                                     )
                                 }
+                                if (NekoAds.adsEnabled) {
+                                    item {
+                                        VipRewardAdCard(
+                                            loading = rewardLoading,
+                                            enabled = NekoAds.initializationState ==
+                                                NekoAds.InitializationState.Ready,
+                                            isDarkTheme = isDarkTheme,
+                                            glass = heroGlass,
+                                            onClick = {
+                                                val activity = context.findActivity()
+                                                val userId = tokenManager.getUserId()
+                                                    .takeIf { it > 0 }
+                                                    ?.toString()
+                                                if (activity == null || userId == null) {
+                                                    android.widget.Toast.makeText(
+                                                        context,
+                                                        context.getString(
+                                                            R.string.vip_reward_account_unavailable
+                                                        ),
+                                                        android.widget.Toast.LENGTH_LONG,
+                                                    ).show()
+                                                } else {
+                                                    rewardLoading = true
+                                                    NekoRewardVideo.show(
+                                                        activity = activity,
+                                                        userId = userId,
+                                                        onRewarded = {
+                                                            android.widget.Toast.makeText(
+                                                                context,
+                                                                context.getString(
+                                                                    R.string.vip_reward_completed
+                                                                ),
+                                                                android.widget.Toast.LENGTH_LONG,
+                                                            ).show()
+                                                            val previousExpires = vipExpiresAt
+                                                            scope.launch {
+                                                                repeat(5) {
+                                                                    delay(1_000)
+                                                                    val pl = PlaylistApi(
+                                                                        token,
+                                                                        context,
+                                                                    ).getMyPlaylists()
+                                                                    if (pl.success) {
+                                                                        tokenManager.updateVipStatus(
+                                                                            pl.isVip,
+                                                                            pl.vipExpiresAt,
+                                                                        )
+                                                                        isVip = pl.isVip
+                                                                        vipExpiresAt = pl.vipExpiresAt
+                                                                        onVipStatusUpdated()
+                                                                        if (vipExpiresAt != previousExpires) {
+                                                                            return@launch
+                                                                        }
+                                                                    }
+                                                                }
+                                                                android.widget.Toast.makeText(
+                                                                    context,
+                                                                    context.getString(
+                                                                        R.string.vip_reward_pending
+                                                                    ),
+                                                                    android.widget.Toast.LENGTH_LONG,
+                                                                ).show()
+                                                            }
+                                                        },
+                                                        onClosed = { rewardLoading = false },
+                                                        onError = {
+                                                            rewardLoading = false
+                                                            android.widget.Toast.makeText(
+                                                                context,
+                                                                context.getString(
+                                                                    R.string.vip_reward_unavailable
+                                                                ),
+                                                                android.widget.Toast.LENGTH_LONG,
+                                                            ).show()
+                                                        },
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
                                 item {
                                     Text(
                                         text = stringResource(R.string.vip_choose_plan),
@@ -321,6 +414,75 @@ fun VipScreen(
                 onClose = { payWeb = null },
                 onPaymentAppLaunched = { payWeb = null }
             )
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+@Composable
+private fun VipRewardAdCard(
+    loading: Boolean,
+    enabled: Boolean,
+    isDarkTheme: Boolean,
+    glass: LiquidGlassPanel,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val accent = Color(0xFFFFB300)
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        backgroundAlpha = glass.tint.background(isDarkTheme),
+        borderAlpha = glass.tint.border(isDarkTheme),
+        highlightAlpha = glass.tint.highlight(isDarkTheme),
+        liquidBlur = glass.liquid.blur,
+        liquidLensHeight = glass.liquid.lensHeight,
+        liquidLensAmount = glass.liquid.lensAmount,
+        borderColor = accent.copy(alpha = if (isDarkTheme) 0.5f else 0.35f),
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Text(
+                text = stringResource(R.string.vip_reward_title),
+                color = if (isDarkTheme) Color(0xFFFFE7A3) else scheme.onSurface,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.vip_reward_subtitle),
+                color = if (isDarkTheme) Color(0xFFB8B8D1) else scheme.onSurfaceVariant,
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Button(
+                onClick = onClick,
+                enabled = enabled && !loading,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = accent,
+                    contentColor = Color(0xFF3A2700),
+                ),
+            ) {
+                if (loading) {
+                    NekoInlineSkeleton(
+                        width = 96.dp,
+                        height = 10.dp,
+                        color = Color(0xFF3A2700),
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.vip_reward_watch),
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
         }
     }
 }
