@@ -47,6 +47,9 @@ object NekoAds {
 
     fun setAdsEnabled(context: Context, enabled: Boolean) {
         adsEnabled = enabled
+        if (!enabled) {
+            NekoInterstitialAds.dismissPrompt()
+        }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_ADS_ENABLED, enabled)

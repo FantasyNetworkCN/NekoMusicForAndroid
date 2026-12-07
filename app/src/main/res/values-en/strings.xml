@@ -98,9 +98,9 @@
     <string name="settings_update_failed">Unable to check. Please try again later</string>
     <string name="settings_privacy_title">Privacy policy</string>
     <string name="settings_privacy_subtitle">Personal data, permissions and contact details</string>
-    <string name="privacy_ads_data_collection">Home banner ads: after you accept the privacy policy, we use the Huijing ad mediation SDK to request and display banner ads. The SDK may process device identifiers, device model, OS version, network status and IP address, placement ID, and ad impression, click and close events for ad delivery, frequency capping, fraud prevention, billing and measurement. Personalized advertising based on user profiles is disabled by default.</string>
+    <string name="privacy_ads_data_collection">Advertising: after you accept the privacy policy, we use the Huijing ad mediation SDK to display banner ads and optional playback interstitials. Playback interstitials are shown only after a probability-based prompt and your consent. The SDK may process device identifiers, device model, OS version, network status and IP address, placement ID, and ad impression, click and close events for ad delivery, frequency capping, fraud prevention, billing and measurement. Personalized advertising based on user profiles is disabled by default.</string>
     <string name="privacy_ads_sharing">Advertising services: we use the Huijing ad mediation service, which may serve ads through GDT, Sigmob and other configured ad networks. Those networks may process the advertising information above as necessary. Huijing privacy policy: https://www.showdoc.com.cn/2474466204336934/11043027047640627</string>
-    <string name="privacy_ads_consent_summary">To display the home banner, we start the Huijing ad mediation SDK after you consent and process device identifiers, network and ad interaction data. Personalized advertising is disabled by default.</string>
+    <string name="privacy_ads_consent_summary">To display banners and optional playback interstitials, we start the Huijing ad mediation SDK after you consent and process device identifiers, network and ad interaction data. Interstitials ask for your consent first. Personalized advertising is disabled by default.</string>
     <string name="settings_music_source">Music source</string>
     <string name="settings_music_source_url">Server base URL</string>
     <string name="settings_music_source_hint">The target server must publish an AGPL source manifest at /api/music/source and point to its GitHub repository. Non-official sources are rechecked through the GitHub API; remote servers must use HTTPS.</string>
@@ -110,6 +110,11 @@
     <string name="settings_music_source_failed">Verification failed. Make sure the server is reachable and declares its AGPL source availability.</string>
     <string name="settings_ads_title">Show ads</string>
     <string name="settings_ads_subtitle">Display ads on Home, rankings, playlists, search results and other content pages. Turning this off hides them immediately and stops new ad requests.</string>
+    <string name="interstitial_ad_title">Support operations by watching an ad</string>
+    <string name="interstitial_ad_message">Our servers and music library are under operational pressure. Watching a short ad helps us keep the service running. Would you like to watch one now?</string>
+    <string name="interstitial_ad_watch">Watch ad</string>
+    <string name="interstitial_ad_later">Not now</string>
+    <string name="interstitial_ad_skip_today">Don\'t ask again today</string>
     <string name="general">General</string>
     <string name="haptics_section">Haptics</string>
     <string name="haptics_enabled">Haptic feedback</string>

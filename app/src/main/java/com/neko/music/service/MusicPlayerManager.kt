@@ -15,6 +15,7 @@ import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import com.neko.music.debug.NekoLog as Log
 import com.neko.music.config.AppConfig
+import com.neko.music.ads.NekoInterstitialAds
 import coil3.ImageLoader
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.ImageRequest
@@ -1116,7 +1117,8 @@ class MusicPlayerManager private constructor(context: Context) {
                 preloadedNextMusic!!.title,
                 preloadedNextMusic!!.artist,
                 preloadedNextMusic!!.coverFilePath ?: "",
-                preloadedNextMusicFullCoverUrl!!
+                preloadedNextMusicFullCoverUrl!!,
+                promptInterstitial = false,
             )
             // 清空预加载缓存
             preloadedNextMusic = null
@@ -1139,7 +1141,7 @@ class MusicPlayerManager private constructor(context: Context) {
                                                     // 使用 MusicApi 获取正确的播放 URL（包括缓存逻辑）
                                                     val musicApi = com.neko.music.data.api.MusicApi(appContext)
                                                     val musicUrl = musicApi.getMusicFileUrl(nextMusic)
-                                                    playMusic(musicUrl, nextMusic.id, nextMusic.title, nextMusic.artist, nextMusic.coverFilePath ?: "", fullCoverUrl)
+                                                    playMusic(musicUrl, nextMusic.id, nextMusic.title, nextMusic.artist, nextMusic.coverFilePath ?: "", fullCoverUrl, promptInterstitial = false)
                     } else {
                         // 没有下一首，回到第一首
                         Log.d("MusicPlayerManager", "No next music found, getting first music")
@@ -1150,7 +1152,7 @@ class MusicPlayerManager private constructor(context: Context) {
                             // 使用 MusicApi 获取正确的播放 URL（包括缓存逻辑）
                             val musicApi = com.neko.music.data.api.MusicApi(appContext)
                             val musicUrl = musicApi.getMusicFileUrl(firstMusic)
-                            playMusic(musicUrl, firstMusic.id, firstMusic.title, firstMusic.artist, firstMusic.coverFilePath ?: "", fullCoverUrl)
+                            playMusic(musicUrl, firstMusic.id, firstMusic.title, firstMusic.artist, firstMusic.coverFilePath ?: "", fullCoverUrl, promptInterstitial = false)
                         }
                     }
                 }
@@ -1166,7 +1168,7 @@ class MusicPlayerManager private constructor(context: Context) {
                         // 使用 MusicApi 获取正确的播放 URL（包括缓存逻辑）
                         val musicApi = com.neko.music.data.api.MusicApi(appContext)
                         val musicUrl = musicApi.getMusicFileUrl(nextMusic)
-                        playMusic(musicUrl, nextMusic.id, nextMusic.title, nextMusic.artist, nextMusic.coverFilePath ?: "", fullCoverUrl)
+                        playMusic(musicUrl, nextMusic.id, nextMusic.title, nextMusic.artist, nextMusic.coverFilePath ?: "", fullCoverUrl, promptInterstitial = false)
                     } else {
                         // 没有下一首，回到第一首
                         Log.d("MusicPlayerManager", "No next music found, getting first music")
@@ -1177,7 +1179,7 @@ class MusicPlayerManager private constructor(context: Context) {
                             // 使用 MusicApi 获取正确的播放 URL（包括缓存逻辑）
                             val musicApi = com.neko.music.data.api.MusicApi(appContext)
                             val musicUrl = musicApi.getMusicFileUrl(firstMusic)
-                            playMusic(musicUrl, firstMusic.id, firstMusic.title, firstMusic.artist, firstMusic.coverFilePath ?: "", fullCoverUrl)
+                            playMusic(musicUrl, firstMusic.id, firstMusic.title, firstMusic.artist, firstMusic.coverFilePath ?: "", fullCoverUrl, promptInterstitial = false)
                         }
                     }
                 }
@@ -1223,7 +1225,7 @@ class MusicPlayerManager private constructor(context: Context) {
                         // 使用 MusicApi 获取正确的播放 URL（包括缓存逻辑）
                         val musicApi = com.neko.music.data.api.MusicApi(appContext)
                         val musicUrl = musicApi.getMusicFileUrl(previousMusic)
-                        playMusic(musicUrl, previousMusic.id, previousMusic.title, previousMusic.artist, previousMusic.coverFilePath ?: "", fullCoverUrl)
+                        playMusic(musicUrl, previousMusic.id, previousMusic.title, previousMusic.artist, previousMusic.coverFilePath ?: "", fullCoverUrl, promptInterstitial = false)
                         return@runBlocking
                     }
                 }
@@ -1239,7 +1241,7 @@ class MusicPlayerManager private constructor(context: Context) {
                 // 使用 MusicApi 获取正确的播放 URL（包括缓存逻辑）
                 val musicApi = com.neko.music.data.api.MusicApi(appContext)
                 val musicUrl = musicApi.getMusicFileUrl(previousMusic)
-                playMusic(musicUrl, previousMusic.id, previousMusic.title, previousMusic.artist, previousMusic.coverFilePath ?: "", fullCoverUrl)
+                playMusic(musicUrl, previousMusic.id, previousMusic.title, previousMusic.artist, previousMusic.coverFilePath ?: "", fullCoverUrl, promptInterstitial = false)
             } else {
                 // 列表上面没有了，循环到最后一首
                 Log.d("MusicPlayerManager", "No previous music in list, getting last music")
@@ -1250,7 +1252,7 @@ class MusicPlayerManager private constructor(context: Context) {
                     // 使用 MusicApi 获取正确的播放 URL（包括缓存逻辑）
                     val musicApi = com.neko.music.data.api.MusicApi(appContext)
                     val musicUrl = musicApi.getMusicFileUrl(lastMusic)
-                    playMusic(musicUrl, lastMusic.id, lastMusic.title, lastMusic.artist, lastMusic.coverFilePath ?: "", fullCoverUrl)
+                    playMusic(musicUrl, lastMusic.id, lastMusic.title, lastMusic.artist, lastMusic.coverFilePath ?: "", fullCoverUrl, promptInterstitial = false)
                 }
             }
         }
@@ -1275,7 +1277,7 @@ class MusicPlayerManager private constructor(context: Context) {
                     val musicApi = com.neko.music.data.api.MusicApi(appContext)
                     val url = musicApi.getMusicFileUrl(music)
                     withContext(Dispatchers.Main.immediate) {
-                        playMusic(url, music.id, music.title, music.artist, music.coverFilePath ?: "", buildPlayableCoverUrl(music))
+                        playMusic(url, music.id, music.title, music.artist, music.coverFilePath ?: "", buildPlayableCoverUrl(music), promptInterstitial = false)
                     }
                 } catch (e: Exception) {
                     Log.e("MusicPlayerManager", "下一首播放失败: ${e.message}", e)
@@ -1332,7 +1334,8 @@ class MusicPlayerManager private constructor(context: Context) {
                 preloaded.title,
                 preloaded.artist,
                 preloaded.coverFilePath ?: "",
-                preloadedCoverUrl
+                preloadedCoverUrl,
+                promptInterstitial = false,
             )
             return true
         }
@@ -1349,7 +1352,8 @@ class MusicPlayerManager private constructor(context: Context) {
                     forced.title,
                     forced.artist,
                     forced.coverFilePath ?: "",
-                    buildPlayableCoverUrl(forced)
+                    buildPlayableCoverUrl(forced),
+                    promptInterstitial = false,
                 )
             } catch (e: Exception) {
                 Log.e("MusicPlayerManager", "下一首播放失败: ${e.message}", e)
@@ -2036,7 +2040,15 @@ class MusicPlayerManager private constructor(context: Context) {
         wakeLock = null
     }
     
-    fun playMusic(url: String, id: Int? = null, title: String? = null, artist: String? = null, cover: String? = null, fullCoverUrl: String? = null) {
+    fun playMusic(
+        url: String,
+        id: Int? = null,
+        title: String? = null,
+        artist: String? = null,
+        cover: String? = null,
+        fullCoverUrl: String? = null,
+        promptInterstitial: Boolean = true,
+    ) {
         activeRoomDelegate()?.let { delegate ->
             if (id != null && id > 0) {
                 delegate.playTrack(id)
@@ -2229,6 +2241,9 @@ class MusicPlayerManager private constructor(context: Context) {
             // 已有音乐，直接播放
             fadeIn()
         }
+        if (promptInterstitial) {
+            NekoInterstitialAds.onMusicPlaybackStarted()
+        }
     }
 
     /**
@@ -2365,7 +2380,8 @@ class MusicPlayerManager private constructor(context: Context) {
                     preloaded.title,
                     preloaded.artist,
                     preloaded.coverFilePath ?: "",
-                    preloadedNextMusicFullCoverUrl!!
+                    preloadedNextMusicFullCoverUrl!!,
+                    promptInterstitial = false,
                 )
                 return@runBlocking
             }
@@ -2378,7 +2394,7 @@ class MusicPlayerManager private constructor(context: Context) {
             val fullCoverUrl = buildPlayableCoverUrl(music)
             val musicApi = com.neko.music.data.api.MusicApi(appContext)
             val musicUrl = musicApi.getMusicFileUrl(music)
-            playMusic(musicUrl, music.id, music.title, music.artist, music.coverFilePath ?: "", fullCoverUrl)
+            playMusic(musicUrl, music.id, music.title, music.artist, music.coverFilePath ?: "", fullCoverUrl, promptInterstitial = false)
         }
     }
 
@@ -2401,7 +2417,7 @@ class MusicPlayerManager private constructor(context: Context) {
             val fullCoverUrl = buildPlayableCoverUrl(music)
             val musicApi = com.neko.music.data.api.MusicApi(appContext)
             val musicUrl = musicApi.getMusicFileUrl(music)
-            playMusic(musicUrl, music.id, music.title, music.artist, music.coverFilePath ?: "", fullCoverUrl)
+            playMusic(musicUrl, music.id, music.title, music.artist, music.coverFilePath ?: "", fullCoverUrl, promptInterstitial = false)
         }
     }
 

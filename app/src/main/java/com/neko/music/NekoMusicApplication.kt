@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import com.neko.music.debug.NekoLog as Log
 import com.neko.music.ads.NekoAds
+import com.neko.music.ads.NekoInterstitialAds
 import com.neko.music.util.UrlConfig
 import com.neko.music.util.installNekoClientHeader
 import com.neko.music.util.NekoAcceptLanguage
@@ -40,6 +41,7 @@ class NekoMusicApplication : Application(), SingletonImageLoader.Factory {
         applyLanguage()
 
         NekoAds.loadPreferences(this)
+        NekoInterstitialAds.loadPreferences(this)
 
         // 先恢复音乐连接源，再加载登录 Token；Token 会按连接源隔离，防止跨服务器复用。
         UrlConfig.initialize(this)

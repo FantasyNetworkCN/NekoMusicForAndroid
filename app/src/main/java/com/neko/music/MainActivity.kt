@@ -110,6 +110,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.neko.music.ads.NekoAds
+import com.neko.music.ads.NekoInterstitialAds
 import com.neko.music.data.model.Music
 import com.neko.music.service.MusicPlayerManager
 import com.neko.music.ui.components.BottomNavigationBar
@@ -153,6 +154,7 @@ import com.neko.music.ui.screens.CacheManagementScreen
 import com.neko.music.ui.screens.AccountInfoScreen
 import com.neko.music.ui.screens.LiquidCenterModalTransitions
 import com.neko.music.ui.components.LogoutGlassDialog
+import com.neko.music.ui.components.InterstitialAdPromptDialog
 import com.neko.music.ui.screens.VipScreen
 import com.neko.music.ui.screens.MyPlaylistsScreen
 import com.neko.music.ui.screens.PlaylistDetailScreen
@@ -498,6 +500,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        NekoInterstitialAds.release()
         super.onDestroy()
     }
 
@@ -616,6 +619,7 @@ fun MainScreen() {
     val playerManager = MusicPlayerManager.getInstance(context)
     val scope = rememberCoroutineScope()
     val togetherState by TogetherSessionManager.state.collectAsState()
+    val interstitialPromptVisible by NekoInterstitialAds.promptVisible.collectAsState()
     val togetherActive = togetherState != null
 
     fun addToPlaybackQueue(musicList: List<Music>) {
@@ -2389,6 +2393,16 @@ fun MainScreen() {
                             refreshUserSessionFromDisk()
                         }
                     },
+                )
+            }
+
+            if (interstitialPromptVisible) {
+                InterstitialAdPromptDialog(
+                    onWatch = {
+                        (context as? android.app.Activity)?.let(NekoInterstitialAds::show)
+                    },
+                    onLater = NekoInterstitialAds::declinePrompt,
+                    onSkipToday = NekoInterstitialAds::skipForToday,
                 )
             }
         }
