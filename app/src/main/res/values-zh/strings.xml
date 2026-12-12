@@ -955,4 +955,24 @@
     <string name="recognition_float_result_description">已识别：%1$s，%2$s。点按展开</string>
 
     <string name="audio_quality_dolby">杜比</string>
+
+    <string name="personalization_hide_background_material3">Material 3 下隐藏所有背景</string>
+    <string name="personalization_hide_background_material3_subtitle">默认开启。关闭液态玻璃后除“我的”顶部横幅外使用主题纯色，不会删除已选择的背景图片</string>
+    <string name="desktop_lyric_appearance_section">桌面歌词外观</string>
+    <string name="desktop_lyric_text_color">歌词文字颜色</string>
+    <string name="desktop_lyric_highlight_color">逐字高亮颜色</string>
+    <string name="desktop_lyric_highlight_hue">自定义色相</string>
+    <string name="desktop_lyric_background_transparency">背景透明度</string>
+    <string name="desktop_lyric_drag_handle">拖动桌面歌词</string>
+    <string name="desktop_lyric_center">回到屏幕中央</string>
+    <string name="playlist_batch_selected_count">已选择 %d 首</string>
+    <string name="playlist_batch_download_short">下载</string>
+    <string name="playlist_batch_remove_queue">移出待播</string>
+    <string name="playlist_batch_unfavorite_done">已取消收藏 %d 首</string>
+    <string name="playlist_batch_operation_partial">成功 %1$d 首，失败 %2$d 首</string>
+    <string name="playlist_batch_add_done">已将 %1$d 首添加到「%2$s」</string>
+    <string name="playlist_batch_operation_failed">操作失败</string>
+    <string name="playlist_music_count">%d 首</string>
+    <string name="select">选择</string>
+    <string name="selected">已选择</string>
 </resources>

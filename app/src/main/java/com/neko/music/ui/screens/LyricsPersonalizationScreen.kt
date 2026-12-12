@@ -54,6 +54,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -80,6 +82,7 @@ import com.neko.music.ui.theme.StarYellow
 import com.neko.music.ui.theme.defaultLyricHighlightColor
 import com.neko.music.ui.theme.lyricColorFromArgb
 import com.neko.music.ui.theme.resolveAppDarkTheme
+import android.graphics.Color as AndroidColor
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,6 +93,9 @@ fun LyricsPersonalizationScreen(
     val context = LocalContext.current
     val prefs = remember {
         context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+    }
+    val desktopLyricPrefs = remember {
+        context.getSharedPreferences("desktop_lyric", Context.MODE_PRIVATE)
     }
     val isWideLayout = LocalConfiguration.current.screenWidthDp >= 600
     val themeMode = prefs.getString(AppConfig.PrefConfig.KEY_THEME, AppConfig.PrefConfig.DEFAULT_THEME)
@@ -109,6 +115,30 @@ fun LyricsPersonalizationScreen(
             } else {
                 null
             }
+        )
+    }
+    var desktopTextArgb by remember {
+        mutableIntStateOf(
+            desktopLyricPrefs.getInt(
+                AppConfig.PrefConfig.KEY_DESKTOP_LYRIC_TEXT_COLOR,
+                AndroidColor.WHITE,
+            )
+        )
+    }
+    var desktopHighlightArgb by remember {
+        mutableIntStateOf(
+            desktopLyricPrefs.getInt(
+                AppConfig.PrefConfig.KEY_DESKTOP_LYRIC_HIGHLIGHT_COLOR,
+                AndroidColor.rgb(255, 93, 162),
+            )
+        )
+    }
+    var desktopBackgroundAlpha by remember {
+        mutableStateOf(
+            desktopLyricPrefs.getFloat(
+                AppConfig.PrefConfig.KEY_DESKTOP_LYRIC_BACKGROUND_ALPHA,
+                0f,
+            ).coerceIn(0f, 0.85f)
         )
     }
     val highlightColor = highlightArgb?.let(::lyricColorFromArgb)
@@ -397,6 +427,104 @@ fun LyricsPersonalizationScreen(
                                 )
                             }
                         }
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = dividerColor(isDarkChrome),
+                        )
+                        LyricHueSlider(
+                            selectedArgb = highlightColor.toArgb(),
+                            isDarkChrome = isDarkChrome,
+                            onColorChange = { argb ->
+                                highlightArgb = argb
+                                prefs.edit()
+                                    .putInt(AppConfig.PrefConfig.KEY_LYRIC_HIGHLIGHT_COLOR, argb)
+                                    .apply()
+                                styleRevision++
+                            },
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    SettingSection(
+                        title = stringResource(R.string.desktop_lyric_appearance_section),
+                        useDarkAppearance = isDarkChrome,
+                    ) {
+                        DesktopLyricColorSetting(
+                            title = stringResource(R.string.desktop_lyric_text_color),
+                            selectedArgb = desktopTextArgb,
+                            presets = listOf(
+                                AndroidColor.WHITE,
+                                AndroidColor.rgb(17, 17, 20),
+                                AndroidColor.rgb(255, 93, 162),
+                                AndroidColor.rgb(64, 197, 241),
+                                AndroidColor.rgb(104, 220, 168),
+                            ),
+                            isDarkChrome = isDarkChrome,
+                            onSelect = { argb ->
+                                desktopTextArgb = argb
+                                desktopLyricPrefs.edit()
+                                    .putInt(AppConfig.PrefConfig.KEY_DESKTOP_LYRIC_TEXT_COLOR, argb)
+                                    .apply()
+                            },
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = dividerColor(isDarkChrome),
+                        )
+                        DesktopLyricColorSetting(
+                            title = stringResource(R.string.desktop_lyric_highlight_color),
+                            selectedArgb = desktopHighlightArgb,
+                            presets = listOf(
+                                AndroidColor.rgb(255, 93, 162),
+                                AndroidColor.rgb(255, 255, 255),
+                                AndroidColor.rgb(64, 197, 241),
+                                AndroidColor.rgb(104, 220, 168),
+                                AndroidColor.rgb(255, 211, 84),
+                                AndroidColor.rgb(187, 134, 252),
+                            ),
+                            isDarkChrome = isDarkChrome,
+                            onSelect = { argb ->
+                                desktopHighlightArgb = argb
+                                desktopLyricPrefs.edit()
+                                    .putInt(AppConfig.PrefConfig.KEY_DESKTOP_LYRIC_HIGHLIGHT_COLOR, argb)
+                                    .apply()
+                            },
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = dividerColor(isDarkChrome),
+                        )
+                        LyricHueSlider(
+                            selectedArgb = desktopHighlightArgb,
+                            isDarkChrome = isDarkChrome,
+                            onColorChange = { argb ->
+                                desktopHighlightArgb = argb
+                                desktopLyricPrefs.edit()
+                                    .putInt(AppConfig.PrefConfig.KEY_DESKTOP_LYRIC_HIGHLIGHT_COLOR, argb)
+                                    .apply()
+                            },
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = dividerColor(isDarkChrome),
+                        )
+                        LyricSliderSetting(
+                            title = stringResource(R.string.desktop_lyric_background_transparency),
+                            valueText = "${(100 - desktopBackgroundAlpha * 100f).roundToInt()}%",
+                            value = desktopBackgroundAlpha,
+                            valueRange = 0f..0.85f,
+                            isDarkChrome = isDarkChrome,
+                            onValueChange = { value ->
+                                desktopBackgroundAlpha = value
+                                desktopLyricPrefs.edit()
+                                    .putFloat(
+                                        AppConfig.PrefConfig.KEY_DESKTOP_LYRIC_BACKGROUND_ALPHA,
+                                        value,
+                                    )
+                                    .apply()
+                            },
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -596,3 +724,114 @@ private fun LyricSwitchSetting(
 
 private fun dividerColor(isDarkChrome: Boolean): Color =
     if (isDarkChrome) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f)
+
+@Composable
+private fun DesktopLyricColorSetting(
+    title: String,
+    selectedArgb: Int,
+    presets: List<Int>,
+    isDarkChrome: Boolean,
+    onSelect: (Int) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = title,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            color = if (isDarkChrome) Color(0xFFF0F0F5) else MaterialTheme.colorScheme.onSurface,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            presets.forEach { argb ->
+                val selected = selectedArgb == argb
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .border(
+                            width = if (selected) 3.dp else 1.dp,
+                            color = if (selected) {
+                                if (isDarkChrome) Color.White else RoseRed
+                            } else {
+                                if (isDarkChrome) Color.White.copy(alpha = 0.22f)
+                                else Color.Black.copy(alpha = 0.18f)
+                            },
+                            shape = CircleShape,
+                        )
+                        .background(lyricColorFromArgb(argb))
+                        .clickable { onSelect(argb) }
+                        .semantics { contentDescription = title },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LyricHueSlider(
+    selectedArgb: Int,
+    isDarkChrome: Boolean,
+    onColorChange: (Int) -> Unit,
+) {
+    val initialHue = remember(selectedArgb) {
+        FloatArray(3).also { AndroidColor.colorToHSV(selectedArgb, it) }[0]
+    }
+    val sliderState = remember { SliderState(value = initialHue, trackRange = 0f..360f) }
+    androidx.compose.runtime.SideEffect {
+        if (kotlin.math.abs(sliderState.value - initialHue) > 0.5f) {
+            sliderState.value = initialHue
+        }
+    }
+    val selectedColor = lyricColorFromArgb(selectedArgb)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.desktop_lyric_highlight_hue),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (isDarkChrome) Color(0xFFF0F0F5) else MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "${sliderState.value.roundToInt()}°",
+                fontSize = 13.sp,
+                color = if (isDarkChrome) Color(0xFFB8B8D1)
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Slider(
+            state = sliderState,
+            onValueChange = { hue ->
+                sliderState.value = hue
+                onColorChange(AndroidColor.HSVToColor(floatArrayOf(hue, 0.72f, 1f)))
+            },
+            thumb = {
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(selectedColor)
+                        .border(1.dp, Color.White.copy(alpha = 0.8f), CircleShape),
+                )
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}

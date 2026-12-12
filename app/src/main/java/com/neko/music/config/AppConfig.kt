@@ -128,8 +128,18 @@ object AppConfig {
         const val KEY_LIQUID_GLASS_HARDWARE_EFFECTS = "liquid_glass_hardware_effects"
         const val DEFAULT_LIQUID_GLASS_HARDWARE_EFFECTS = true
 
+        /** Material 3 模式下隐藏所有页面背景并使用纯色，保留各背景图片设置。默认开启。 */
+        const val KEY_HIDE_CUSTOM_BACKGROUND_IN_MATERIAL3 =
+            "hide_custom_background_in_material3"
+        const val DEFAULT_HIDE_CUSTOM_BACKGROUND_IN_MATERIAL3 = true
+
         /** 播放页当前句歌词高亮色（ARGB）。未写入该键时跟随主题默认色。 */
         const val KEY_LYRIC_HIGHLIGHT_COLOR = "lyric_highlight_color_argb"
+
+        /** 桌面歌词外观：文字色、逐字高亮色和背景透明度。 */
+        const val KEY_DESKTOP_LYRIC_TEXT_COLOR = "desktop_lyric_text_color"
+        const val KEY_DESKTOP_LYRIC_HIGHLIGHT_COLOR = "desktop_lyric_highlight_color"
+        const val KEY_DESKTOP_LYRIC_BACKGROUND_ALPHA = "desktop_lyric_background_alpha"
 
         /** 播放页歌词样式。字号为 0 时按屏幕宽度使用默认值。 */
         const val KEY_LYRIC_FONT_SIZE = "lyric_style_font_size_sp"

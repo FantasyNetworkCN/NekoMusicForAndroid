@@ -320,6 +320,29 @@ class MusicPlayerManager private constructor(context: Context) {
         }
     }
 
+    /**
+     * 音乐详情接口返回新的封面路径后，立即刷新当前播放状态。
+     * 仅更新同一首曲目，避免详情请求较慢时覆盖已经切到的新歌。
+     */
+    fun updateCurrentMusicCover(musicId: Int, coverFilePath: String?) {
+        if (_currentMusicId.value != musicId) return
+        val target = when {
+            coverFilePath.isNullOrBlank() -> UrlConfig.getMusicCoverUrl(musicId)
+            UrlConfig.isLocalUri(coverFilePath) -> coverFilePath
+            coverFilePath.startsWith("http") -> coverFilePath
+            else -> UrlConfig.buildFullUrl(coverFilePath)
+        }
+        if (_currentMusicCover.value == target) return
+
+        Log.d("MusicPlayerManager", "刷新当前曲目封面: id=$musicId, cover=$target")
+        _currentMusicCover.value = target
+        coverBitmap = null
+        coverBitmapSourceUrl = null
+        albumArtLoadJob?.cancel()
+        albumArtLoadTargetUrl = null
+        scheduleAlbumSessionArtLoad()
+    }
+
     // 重试计数器 - 用于跟踪当前音乐的重试次数
     private var retryCount = 0
     private var retryPosition = 0L
@@ -2160,6 +2183,9 @@ class MusicPlayerManager private constructor(context: Context) {
             // setMediaItem() 不经过 IDLE（旧媒体由内部播放器原子替换），音频焦点得以保持。
             try {
                 Log.d("MusicPlayerManager", "正在设置 MediaItem 并准备播放: $playUrl")
+                // prepare() 到首个 BUFFERING 回调之间可能有一段空窗，提前进入加载态，
+                // 避免播放页在这几秒里把“正在准备”误画成暂停按钮。
+                _isBuffering.value = true
                 val mediaItem = MediaItem.fromUri(playUrl)
                 activePlayer.setMediaItem(mediaItem, /* resetPosition = */ true)
                 activePlayer.prepare()
@@ -2173,6 +2199,7 @@ class MusicPlayerManager private constructor(context: Context) {
                     activePlayer.prepare()
                 } catch (e2: Exception) {
                     Log.e("MusicPlayerManager", "ExoPlayer 重试失败: ${e2.message}", e2)
+                    _isBuffering.value = false
                 }
             }
 

@@ -129,6 +129,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -196,6 +197,7 @@ import kotlin.math.pow
 import org.json.JSONObject
 
 private const val LYRICS_CONTROLS_AUTO_HIDE_MS = 5_000L
+private const val PLAYER_CONTROLS_AUTO_HIDE_MS = 4_500L
 
 // 格式化时间显示（毫秒转 mm:ss）
 fun formatTime(milliseconds: Long): String {
@@ -459,6 +461,8 @@ fun PlayerScreen(
     }
     var lyricsControlsVisible by remember { mutableStateOf(true) }
     var lyricsInteractionPulse by remember { mutableIntStateOf(0) }
+    var playerControlsVisible by remember { mutableStateOf(true) }
+    var playerControlsInteractionPulse by remember { mutableIntStateOf(0) }
     LaunchedEffect(showLyrics, lyricsInteractionPulse) {
         if (!showLyrics) {
             lyricsControlsVisible = true
@@ -504,6 +508,20 @@ fun PlayerScreen(
     // 分享对话框
     var showShareDialog by remember { mutableStateOf(false) }
     var showVolumeModal by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(
+        pagerState.currentPage,
+        playerControlsInteractionPulse,
+        showShareDialog,
+        showVolumeModal,
+    ) {
+        if (showShareDialog || showVolumeModal) {
+            playerControlsVisible = true
+            return@LaunchedEffect
+        }
+        playerControlsVisible = true
+        delay(PLAYER_CONTROLS_AUTO_HIDE_MS)
+        playerControlsVisible = false
+    }
 
     // 分享视频渲染
     var showVideoRenderDialog by remember { mutableStateOf(false) }
@@ -580,6 +598,7 @@ fun PlayerScreen(
         if (qualityMusicId > 0) {
             val info = musicApi.getMusicInfo(qualityMusicId).getOrNull()
             maxQuality = info?.maxQuality?.lowercase() ?: "hq"
+            info?.let { playerManager.updateCurrentMusicCover(it.id, it.coverFilePath) }
             favoriteCount = info?.favoriteCount
             val comments = commentApi.getComments(
                 musicId = qualityMusicId,
@@ -927,14 +946,15 @@ fun PlayerScreen(
             .fillMaxSize()
             .then(if (pagerState.currentPage == 1 && !showShareDialog && !showVolumeModal) dismissDragModifier else Modifier)
             .pointerInput(showLyrics) {
-                if (!showLyrics) return@pointerInput
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
-                    lyricsControlsVisible = true
+                    playerControlsInteractionPulse++
+                    if (showLyrics) lyricsControlsVisible = true
                     do {
-                        val event = awaitPointerEvent()
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
                     } while (event.changes.any { it.pressed })
-                    lyricsInteractionPulse++
+                    playerControlsInteractionPulse++
+                    if (showLyrics) lyricsInteractionPulse++
                 }
             },
     ) {
@@ -1173,7 +1193,7 @@ fun PlayerScreen(
             }
 
             AnimatedVisibility(
-                visible = !showLyrics || lyricsControlsVisible,
+                visible = playerControlsVisible && (!showLyrics || lyricsControlsVisible),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
@@ -2321,12 +2341,19 @@ fun CoverImage(
     val musicApi = remember { MusicApi(context) }
     var fetchedCoverUrl by remember(music.id) { mutableStateOf<String?>(null) }
     val displayCoverUrl = coverUrlOverride ?: fetchedCoverUrl
-    val coverModel = remember(displayCoverUrl, context) {
+    var coverCacheRevision by remember(music.id) {
+        mutableIntStateOf((System.currentTimeMillis() and Int.MAX_VALUE.toLong()).toInt())
+    }
+    LaunchedEffect(displayCoverUrl) {
+        if (displayCoverUrl.isNullOrBlank()) return@LaunchedEffect
+        coverCacheRevision++
+    }
+    val coverModel = remember(displayCoverUrl, context, coverCacheRevision) {
         displayCoverUrl?.let { url ->
             ImageRequest.Builder(context)
                 .data(url)
                 .precision(Precision.INEXACT)
-                .memoryCacheKey(playerCoverMemoryKey(url))
+                .memoryCacheKey("${playerCoverMemoryKey(url)}:$coverCacheRevision")
                 .build()
         }
     }
@@ -3282,6 +3309,7 @@ fun ProgressSlider(
                 enabled = !isLoading,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 10.dp)
                     .height(if (compact) 36.dp else 40.dp),
             )
         } else {
@@ -3332,7 +3360,7 @@ fun ProgressSlider(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(30.dp)
-                .padding(horizontal = 2.dp),
+                .padding(horizontal = 10.dp),
         ) {
             Text(
                 text = currentTime,

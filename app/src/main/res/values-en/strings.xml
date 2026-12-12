@@ -976,4 +976,24 @@
     <string name="recognition_float_result_description">Identified: %1$s, %2$s. Tap to expand.</string>
 
     <string name="audio_quality_dolby">Dolby</string>
+
+    <string name="personalization_hide_background_material3">Hide all backgrounds in Material 3</string>
+    <string name="personalization_hide_background_material3_subtitle">On by default. Material 3 uses the solid theme color except for the Profile banner; saved backgrounds are kept</string>
+    <string name="desktop_lyric_appearance_section">Desktop lyric appearance</string>
+    <string name="desktop_lyric_text_color">Lyric text color</string>
+    <string name="desktop_lyric_highlight_color">Word highlight color</string>
+    <string name="desktop_lyric_highlight_hue">Custom hue</string>
+    <string name="desktop_lyric_background_transparency">Background transparency</string>
+    <string name="desktop_lyric_drag_handle">Drag desktop lyrics</string>
+    <string name="desktop_lyric_center">Center on screen</string>
+    <string name="playlist_batch_selected_count">%d selected</string>
+    <string name="playlist_batch_download_short">Download</string>
+    <string name="playlist_batch_remove_queue">Remove from queue</string>
+    <string name="playlist_batch_unfavorite_done">Unfavorited %d tracks</string>
+    <string name="playlist_batch_operation_partial">%1$d succeeded, %2$d failed</string>
+    <string name="playlist_batch_add_done">Added %1$d tracks to “%2$s”</string>
+    <string name="playlist_batch_operation_failed">Operation failed</string>
+    <string name="playlist_music_count">%d tracks</string>
+    <string name="select">Select</string>
+    <string name="selected">Selected</string>
 </resources>

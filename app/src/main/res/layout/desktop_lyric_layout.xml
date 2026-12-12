@@ -7,6 +7,16 @@
     android:padding="12dp"
     android:background="@android:color/transparent">
 
+    <ImageView
+        android:id="@+id/desktop_lyric_drag_handle"
+        android:layout_width="56dp"
+        android:layout_height="24dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="4dp"
+        android:background="@drawable/desktop_lyric_drag_handle"
+        android:contentDescription="@string/desktop_lyric_drag_handle"
+        android:scaleType="centerInside" />
+
     <LinearLayout
         android:id="@+id/desktop_lyric_controls"
         android:layout_width="wrap_content"
@@ -64,6 +74,18 @@
             android:padding="8dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_desktop_lyric_next" />
+
+        <ImageButton
+            android:id="@+id/desktop_lyric_center"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
+            android:background="@drawable/desktop_lyric_control_background"
+            android:contentDescription="@string/desktop_lyric_center"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_desktop_lyric_center" />
 
         <ImageButton
             android:id="@+id/desktop_lyric_close"

@@ -5,6 +5,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -73,9 +74,9 @@ class DesktopLyricService : Service() {
     private var lastPositionSampleAtMs: Long = 0L
     private var wasPlaybackRunning = false
 
-    private val lyricBaseColor = android.graphics.Color.argb(178, 255, 255, 255)
-    private val lyricNoKaraokeColor = android.graphics.Color.WHITE
-    private val karaokeHighlightColor = android.graphics.Color.rgb(255, 93, 162)
+    private var desktopLyricTextColor = android.graphics.Color.WHITE
+    private var desktopLyricHighlightColor = android.graphics.Color.rgb(255, 93, 162)
+    private var desktopLyricBackgroundAlpha = 0f
 
     // 拖动相关变量
     private var startX = 0f
@@ -107,6 +108,19 @@ class DesktopLyricService : Service() {
     private val positionPrefs by lazy {
         getSharedPreferences("desktop_lyric_position", Context.MODE_PRIVATE)
     }
+    private val appearancePrefs by lazy {
+        getSharedPreferences(PREFS_DESKTOP_LYRIC, Context.MODE_PRIVATE)
+    }
+    private val appearanceListener =
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (
+                key == AppConfig.PrefConfig.KEY_DESKTOP_LYRIC_TEXT_COLOR ||
+                key == AppConfig.PrefConfig.KEY_DESKTOP_LYRIC_HIGHLIGHT_COLOR ||
+                key == AppConfig.PrefConfig.KEY_DESKTOP_LYRIC_BACKGROUND_ALPHA
+            ) {
+                reloadAppearance()
+            }
+        }
 
     companion object {
         const val ACTION_SHOW = "com.neko.music.action.SHOW_DESKTOP_LYRIC"
@@ -134,6 +148,8 @@ class DesktopLyricService : Service() {
         // 在onCreate中初始化touchSlop，此时Context已经准备好
         touchSlop = android.view.ViewConfiguration.get(this).scaledTouchSlop.toFloat()
         isLocked = positionPrefs.getBoolean(KEY_LOCKED, false)
+        reloadAppearance()
+        appearancePrefs.registerOnSharedPreferenceChangeListener(appearanceListener)
 
         // 创建桌面歌词视图
         createLyricView()
@@ -164,6 +180,7 @@ class DesktopLyricService : Service() {
         lyricView = layoutInflater.inflate(R.layout.desktop_lyric_layout, null)
         bindControlActions()
         lyricView?.setOnTouchListener { view, event -> handleLyricTouch(view, event) }
+        applyAppearance()
         updateLockUi()
     }
 
@@ -212,6 +229,7 @@ class DesktopLyricService : Service() {
             MotionEvent.ACTION_UP -> {
                 mainHandler.removeCallbacks(longPressLockRunnable)
                 if (isDragging) {
+                    snapToCenterIfClose()
                     savePosition()
                 } else if (!longPressLockHandled) {
                     view.performClick()
@@ -261,6 +279,9 @@ class DesktopLyricService : Service() {
                 .apply()
             hideLyricView()
         }
+        lyricView?.findViewById<ImageButton>(R.id.desktop_lyric_center)?.setOnClickListener {
+            centerLyricView()
+        }
     }
 
     private fun moveLyricView(dx: Float, dy: Float) {
@@ -290,6 +311,43 @@ class DesktopLyricService : Service() {
         params.y = params.y.coerceIn(0, maxY)
         windowManager?.updateViewLayout(view, params)
         syncUnlockHotspotPosition()
+    }
+
+    private fun snapToCenterIfClose() {
+        val params = layoutParams ?: return
+        val threshold = (36f * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        if (kotlin.math.abs(params.x) <= threshold) {
+            centerLyricView(animated = false)
+        }
+    }
+
+    private fun centerLyricView(animated: Boolean = true) {
+        val params = layoutParams ?: return
+        val view = lyricView ?: return
+        if (!isViewAdded) return
+        val targetX = 0
+        if (!animated || params.x == targetX) {
+            params.x = targetX
+            windowManager?.updateViewLayout(view, params)
+            syncUnlockHotspotPosition()
+            savePosition()
+            return
+        }
+        val startX = params.x
+        android.animation.ValueAnimator.ofInt(startX, targetX).apply {
+            duration = 180L
+            addUpdateListener { animator ->
+                params.x = animator.animatedValue as Int
+                windowManager?.updateViewLayout(view, params)
+                syncUnlockHotspotPosition()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    savePosition()
+                }
+            })
+            start()
+        }
     }
 
     private fun setLocked(locked: Boolean) {
@@ -436,6 +494,8 @@ class DesktopLyricService : Service() {
         lockButton?.contentDescription = getString(
             if (isLocked) R.string.desktop_lyric_unlock else R.string.desktop_lyric_lock
         )
+        lyricView?.findViewById<View>(R.id.desktop_lyric_drag_handle)?.visibility =
+            if (isLocked) View.GONE else View.VISIBLE
         // 锁定时主窗口完全穿透，锁定标识由独立的可触摸长按热区显示。
         lyricView?.findViewById<ImageView>(R.id.desktop_lyric_lock_badge)?.visibility = View.GONE
     }
@@ -673,12 +733,12 @@ class DesktopLyricService : Service() {
             lastRenderedLyricLine = currentLine
             tvLyric?.setTextColor(
                 if (currentLine?.syllables.isNullOrEmpty()) {
-                    lyricNoKaraokeColor
+                    desktopLyricTextColor
                 } else {
-                    lyricBaseColor
+                    withAlpha(desktopLyricTextColor, 0.70f)
                 }
             )
-            tvLyric?.setKaraokeHighlightColor(karaokeHighlightColor)
+            tvLyric?.setKaraokeHighlightColor(desktopLyricHighlightColor)
             tvLyric?.setKaraokeProgress(null)
             updateSecondaryLyricText(tvRomanization, currentLine?.romanization)
             updateSecondaryLyricText(tvTranslation, currentLine?.translation)
@@ -706,6 +766,60 @@ class DesktopLyricService : Service() {
             view?.text = text
         }
     }
+
+    private fun reloadAppearance() {
+        desktopLyricTextColor = appearancePrefs.getInt(
+            AppConfig.PrefConfig.KEY_DESKTOP_LYRIC_TEXT_COLOR,
+            android.graphics.Color.WHITE,
+        )
+        desktopLyricHighlightColor = appearancePrefs.getInt(
+            AppConfig.PrefConfig.KEY_DESKTOP_LYRIC_HIGHLIGHT_COLOR,
+            android.graphics.Color.rgb(255, 93, 162),
+        )
+        desktopLyricBackgroundAlpha = appearancePrefs.getFloat(
+            AppConfig.PrefConfig.KEY_DESKTOP_LYRIC_BACKGROUND_ALPHA,
+            0f,
+        ).coerceIn(0f, 0.85f)
+        applyAppearance()
+    }
+
+    private fun applyAppearance() {
+        val root = lyricView ?: return
+        root.background = if (desktopLyricBackgroundAlpha <= 0.001f) {
+            null
+        } else {
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 18f * resources.displayMetrics.density
+                setColor(
+                    android.graphics.Color.argb(
+                        (desktopLyricBackgroundAlpha * 255f).roundToInt(),
+                        0,
+                        0,
+                        0,
+                    )
+                )
+            }
+        }
+        root.findViewById<DesktopLyricKaraokeTextView>(R.id.desktop_lyric_text)?.apply {
+            setTextColor(desktopLyricTextColor)
+            setKaraokeHighlightColor(desktopLyricHighlightColor)
+        }
+        root.findViewById<TextView>(R.id.desktop_lyric_romanization)?.setTextColor(
+            withAlpha(desktopLyricTextColor, 0.80f)
+        )
+        root.findViewById<TextView>(R.id.desktop_lyric_translation)?.setTextColor(
+            withAlpha(desktopLyricTextColor, 0.76f)
+        )
+    }
+
+    private fun withAlpha(color: Int, alpha: Float): Int =
+        android.graphics.Color.argb(
+            (alpha.coerceIn(0f, 1f) * 255f).roundToInt(),
+            android.graphics.Color.red(color),
+            android.graphics.Color.green(color),
+            android.graphics.Color.blue(color),
+        )
 
     private fun maxLyricWidthPx(): Int {
         val metrics = resources.displayMetrics
@@ -1009,6 +1123,7 @@ class DesktopLyricService : Service() {
     }
 
     override fun onDestroy() {
+        appearancePrefs.unregisterOnSharedPreferenceChangeListener(appearanceListener)
         super.onDestroy()
         mainHandler.removeCallbacks(longPressLockRunnable)
         cancelControlsAutoHide()

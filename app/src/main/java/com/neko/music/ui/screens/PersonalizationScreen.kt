@@ -120,6 +120,14 @@ fun PersonalizationScreen(
             )
         )
     }
+    var hideCustomBackgroundInMaterial3 by remember {
+        mutableStateOf(
+            prefs.getBoolean(
+                AppConfig.PrefConfig.KEY_HIDE_CUSTOM_BACKGROUND_IN_MATERIAL3,
+                AppConfig.PrefConfig.DEFAULT_HIDE_CUSTOM_BACKGROUND_IN_MATERIAL3,
+            )
+        )
+    }
 
     var liqTint by remember {
         mutableFloatStateOf(
@@ -353,6 +361,22 @@ fun PersonalizationScreen(
                                     Color(0xFFB8B8D1).copy(alpha = 0.85f)
                                 } else {
                                     scheme.onSurfaceVariant
+                                },
+                            )
+                            SettingSwitchItem(
+                                symbol = NekoSymbol.PictureInPicture,
+                                title = stringResource(R.string.personalization_hide_background_material3),
+                                subtitle = stringResource(R.string.personalization_hide_background_material3_subtitle),
+                                checked = hideCustomBackgroundInMaterial3,
+                                useDarkAppearance = isDarkChrome,
+                                onCheckedChange = { enabled ->
+                                    hideCustomBackgroundInMaterial3 = enabled
+                                    prefs.edit()
+                                        .putBoolean(
+                                            AppConfig.PrefConfig.KEY_HIDE_CUSTOM_BACKGROUND_IN_MATERIAL3,
+                                            enabled,
+                                        )
+                                        .apply()
                                 },
                             )
                             AppBackgroundKind.entries.forEach { kind ->

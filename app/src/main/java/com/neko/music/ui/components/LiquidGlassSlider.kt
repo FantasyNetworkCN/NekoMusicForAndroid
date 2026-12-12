@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -90,6 +91,7 @@ fun LiquidGlassSlider(
     val trackBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
+    val trackInset = ThumbWidth / 2
     val externalValue = value.coerceIn(valueRange)
     val latestOnValueChange by rememberUpdatedState(onValueChange)
     val latestOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
@@ -132,7 +134,9 @@ fun LiquidGlassSlider(
                 if (enabled) {
                     Modifier.pointerInput(isLtr, valueRange) {
                         fun valueAt(positionX: Float): Float {
-                            val fraction = (positionX / size.width.coerceAtLeast(1))
+                            val inset = with(density) { trackInset.toPx() }
+                            val trackWidth = (size.width - inset * 2f).coerceAtLeast(1f)
+                            val fraction = ((positionX - inset) / trackWidth)
                                 .fastCoerceIn(0f, 1f)
                             val span = valueRange.endInclusive - valueRange.start
                             return if (isLtr) {
@@ -200,6 +204,8 @@ fun LiquidGlassSlider(
         contentAlignment = Alignment.CenterStart,
     ) {
         val trackWidth = constraints.maxWidth
+        val trackInsetPx = with(density) { trackInset.toPx() }
+        val availableTrackWidth = (trackWidth - trackInsetPx * 2f).coerceAtLeast(1f)
 
         Box(
             modifier = Modifier
@@ -211,33 +217,35 @@ fun LiquidGlassSlider(
                     )
                 },
         ) {
-            Box(
-                modifier = Modifier
-                    .clip(Capsule())
-                    .background(trackColor)
-                    .height(TrackHeight)
-                    .fillMaxWidth(),
-            )
+            Box(modifier = Modifier.padding(horizontal = trackInset)) {
+                Box(
+                    modifier = Modifier
+                        .clip(Capsule())
+                        .background(trackColor)
+                        .height(TrackHeight)
+                        .fillMaxWidth(),
+                )
 
-            Box(
-                modifier = Modifier
-                    .height(TrackHeight)
-                    .fillMaxWidth()
-                    .drawBehind {
-                        val width = size.width * dragAnimation.progress
-                        if (width > 0f) {
-                            drawRoundRect(
-                                color = if (enabled) {
-                                    accentColor
-                                } else {
-                                    accentColor.copy(alpha = 0.38f)
-                                },
-                                size = Size(width, size.height),
-                                cornerRadius = CornerRadius(minOf(width, size.height) / 2f),
-                            )
-                        }
-                    },
-            )
+                Box(
+                    modifier = Modifier
+                        .height(TrackHeight)
+                        .fillMaxWidth()
+                        .drawBehind {
+                            val width = size.width * dragAnimation.progress
+                            if (width > 0f) {
+                                drawRoundRect(
+                                    color = if (enabled) {
+                                        accentColor
+                                    } else {
+                                        accentColor.copy(alpha = 0.38f)
+                                    },
+                                    size = Size(width, size.height),
+                                    cornerRadius = CornerRadius(minOf(width, size.height) / 2f),
+                                )
+                            }
+                        },
+                )
+            }
         }
 
         val trackSampleTransform: DrawScope.(DrawScope.() -> Unit) -> Unit =
@@ -306,12 +314,9 @@ fun LiquidGlassSlider(
         Box(
             modifier = Modifier
                 .graphicsLayer {
-                    translationX = (
-                        -size.width / 2f + trackWidth * dragAnimation.progress
-                        ).fastCoerceIn(
-                        minimumValue = -size.width / 4f,
-                        maximumValue = trackWidth - size.width * 3f / 4f,
-                    ) * if (isLtr) 1f else -1f
+                    val distance = trackInsetPx + availableTrackWidth * dragAnimation.progress -
+                        size.width / 2f
+                    translationX = if (isLtr) distance else -distance
                 }
                 .then(thumbModifier)
                 .size(ThumbWidth, ThumbHeight),

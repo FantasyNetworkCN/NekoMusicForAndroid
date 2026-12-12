@@ -2,7 +2,11 @@ package com.neko.music.ui.components
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -16,6 +20,7 @@ import androidx.compose.ui.res.painterResource
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import com.neko.music.config.AppConfig
 import com.neko.music.data.manager.AppBackgroundKind
 import com.neko.music.data.manager.AppPageBackgroundStore
 
@@ -28,16 +33,37 @@ fun AppPageBackgroundImage(
 ) {
   val context = LocalContext.current
   var revision by remember { mutableIntStateOf(0) }
+  val liquidGlassAvailable = isLiquidGlassHardwareAvailable()
 
   DisposableEffect(context) {
     val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-      if (AppPageBackgroundStore.isBackgroundPrefKey(key)) {
+      if (
+        AppPageBackgroundStore.isBackgroundPrefKey(key) ||
+        key == AppConfig.PrefConfig.KEY_HIDE_CUSTOM_BACKGROUND_IN_MATERIAL3
+      ) {
         revision++
       }
     }
     prefs.registerOnSharedPreferenceChangeListener(listener)
     onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+  }
+
+  val hideAllBackgrounds = remember(revision, liquidGlassAvailable, kind) {
+    !liquidGlassAvailable &&
+      kind != AppBackgroundKind.MineHeader &&
+      context.getSharedPreferences(
+      PREFS_NAME,
+      Context.MODE_PRIVATE,
+    ).getBoolean(
+      AppConfig.PrefConfig.KEY_HIDE_CUSTOM_BACKGROUND_IN_MATERIAL3,
+      AppConfig.PrefConfig.DEFAULT_HIDE_CUSTOM_BACKGROUND_IN_MATERIAL3,
+    )
+  }
+
+  if (hideAllBackgrounds) {
+    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+    return
   }
 
   val customFile = remember(revision, kind) {
