@@ -130,7 +130,7 @@ jobs:
       - name: 安装 Android SDK 编译平台
         if: matrix.language != 'actions'
         shell: bash
-        run: sdkmanager "platforms;android-37.1"
+        run: sdkmanager "platforms;android-37.2"
 
       # =========================
       # 初始化 CodeQL
