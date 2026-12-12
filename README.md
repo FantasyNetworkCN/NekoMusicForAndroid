@@ -27,8 +27,8 @@ Neko 歌姬计划 Android 客户端基于 Kotlin 与 Jetpack Compose 构建，�
 
 ### 本地构建
 
-通过 Android Studio 的 SDK Manager 安装 **Android SDK Platform 37.1**
-（`platforms;android-37.1`）；仅安装 37.0 无法通过 Compose 依赖检查。
+通过 Android Studio 的 SDK Manager 安装 **Android SDK Platform 37.2**
+（`platforms;android-37.2`）；低于 37.2 无法通过当前 Compose 依赖检查。
 配置项目签名后，运行 `./gradlew :app:assembleDebug` 生成调试 APK。
 
 ### NekoAuth 登录
