@@ -164,6 +164,7 @@ import com.google.accompanist.permissions.rememberPermissionState
 import com.neko.music.config.AppConfig
 import com.neko.music.R
 import com.neko.music.util.UrlConfig
+import com.neko.music.util.PlayerCoverPrefetchSizePx
 import com.neko.music.util.playerCoverMemoryKey
 import com.neko.music.data.api.MusicApi
 import com.neko.music.data.model.LyricsPayload
@@ -2352,6 +2353,9 @@ fun CoverImage(
         displayCoverUrl?.let { url ->
             ImageRequest.Builder(context)
                 .data(url)
+                // 共享元素首帧可能会先按迷你播放器尺寸测量；固定请求高分辨率，
+                // 避免播放页复用低采样位图，直到重新布局才变清晰。
+                .size(PlayerCoverPrefetchSizePx)
                 .precision(Precision.INEXACT)
                 .memoryCacheKey("${playerCoverMemoryKey(url)}:$coverCacheRevision")
                 .build()
