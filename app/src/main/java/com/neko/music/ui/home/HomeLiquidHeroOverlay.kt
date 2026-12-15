@@ -62,7 +62,6 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.neko.music.R
-import com.neko.music.ads.NekoBannerAd
 import com.neko.music.data.api.MusicApi
 import com.neko.music.data.model.Music
 import com.neko.music.ui.components.GlassSurface
@@ -136,12 +135,6 @@ fun HomeLiquidHeroOverlay(
                         titleShadow = titleShadow,
                         horizontalPadding = horizontalPadding,
                     )
-                    NekoBannerAd(
-                        modifier = Modifier
-                            .widthIn(max = NekoMediaContentWidth)
-                            .fillMaxWidth()
-                            .padding(horizontal = horizontalPadding),
-                    )
                 }
             }
 
@@ -180,12 +173,6 @@ fun HomeLiquidHeroOverlay(
                         onNavigateToPlaylist = onNavigateToPlaylist,
                         onNavigateToRanking = onNavigateToRanking,
                         onNavigateToLatest = onNavigateToLatest,
-                    )
-                    NekoBannerAd(
-                        modifier = Modifier
-                            .widthIn(max = NekoMediaContentWidth)
-                            .fillMaxWidth()
-                            .padding(horizontal = horizontalPadding),
                     )
                 }
             }

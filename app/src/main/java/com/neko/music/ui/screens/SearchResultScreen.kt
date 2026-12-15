@@ -71,7 +71,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.neko.music.R
 import coil3.compose.AsyncImage
-import com.neko.music.ads.NekoBannerAd
 import com.neko.music.data.api.MusicApi
 import com.neko.music.data.manager.SearchHistoryManager
 import com.neko.music.data.model.Music
@@ -360,9 +359,6 @@ fun PlaylistList(
                 onClick = { onPlaylistClick(playlist) },
             )
         }
-        item(key = "search-playlist-banner") {
-            NekoBannerAd(modifier = Modifier.fillMaxWidth())
-        }
     }
 }
 
@@ -477,9 +473,6 @@ fun MusicList(
                 onClick = { onMusicClick(music) },
                 onPlayNext = { onPlayNext(music) },
             )
-        }
-        item(key = "search-music-banner") {
-            NekoBannerAd(modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -1148,9 +1141,6 @@ fun ArtistList(
                 artist = artist,
                 onClick = { onArtistClick(artist) },
             )
-        }
-        item(key = "search-artist-banner") {
-            NekoBannerAd(modifier = Modifier.fillMaxWidth())
         }
     }
 }

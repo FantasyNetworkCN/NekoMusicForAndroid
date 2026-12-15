@@ -109,9 +109,6 @@ import coil3.size.Precision
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.neko.music.ads.NekoAds
-import com.neko.music.ads.NekoInterstitialAds
-import com.neko.music.ads.NekoRewardVideo
 import com.neko.music.data.model.Music
 import com.neko.music.service.MusicPlayerManager
 import com.neko.music.ui.components.BottomNavigationBar
@@ -155,7 +152,6 @@ import com.neko.music.ui.screens.CacheManagementScreen
 import com.neko.music.ui.screens.AccountInfoScreen
 import com.neko.music.ui.screens.LiquidCenterModalTransitions
 import com.neko.music.ui.components.LogoutGlassDialog
-import com.neko.music.ui.components.InterstitialAdPromptDialog
 import com.neko.music.ui.screens.VipScreen
 import com.neko.music.ui.screens.MyPlaylistsScreen
 import com.neko.music.ui.screens.PlaylistDetailScreen
@@ -299,7 +295,6 @@ class MainActivity : ComponentActivity() {
         if (!appServicesStarted) {
             MusicPlayerService.startService(this)
             checkAndStartServices()
-            NekoAds.initialize(application)
             appServicesStarted = true
         }
         if (BuildConfig.DEBUG) {
@@ -500,12 +495,6 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
-    override fun onDestroy() {
-        NekoInterstitialAds.release()
-        NekoRewardVideo.release()
-        super.onDestroy()
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (!PrivacyConsentManager.hasAccepted(this)) {
@@ -567,16 +556,6 @@ private fun PrivacyConsentScreen(
                 lineHeight = 22.sp,
                 textAlign = TextAlign.Start,
             )
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = androidx.compose.ui.res.stringResource(
-                    id = R.string.privacy_ads_consent_summary
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 14.sp,
-                lineHeight = 22.sp,
-                textAlign = TextAlign.Start,
-            )
             Spacer(modifier = Modifier.height(20.dp))
             TextButton(
                 onClick = { showDetails = !showDetails }
@@ -621,7 +600,6 @@ fun MainScreen() {
     val playerManager = MusicPlayerManager.getInstance(context)
     val scope = rememberCoroutineScope()
     val togetherState by TogetherSessionManager.state.collectAsState()
-    val interstitialPromptVisible by NekoInterstitialAds.promptVisible.collectAsState()
     val togetherActive = togetherState != null
 
     fun addToPlaybackQueue(musicList: List<Music>) {
@@ -2398,15 +2376,6 @@ fun MainScreen() {
                 )
             }
 
-            if (interstitialPromptVisible) {
-                InterstitialAdPromptDialog(
-                    onWatch = {
-                        (context as? android.app.Activity)?.let(NekoInterstitialAds::show)
-                    },
-                    onLater = NekoInterstitialAds::declinePrompt,
-                    onSkipToday = NekoInterstitialAds::skipForToday,
-                )
-            }
         }
     }
 }

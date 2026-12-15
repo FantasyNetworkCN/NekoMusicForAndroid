@@ -411,7 +411,6 @@ object TogetherSessionManager {
                     track.artist,
                     "",
                     UrlConfig.getMusicCoverUrl(track.id),
-                    promptInterstitial = false,
                 )
             }
             for (attempt in 0 until 20) {

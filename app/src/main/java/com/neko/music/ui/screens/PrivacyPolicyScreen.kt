@@ -70,8 +70,6 @@ fun PrivacyPolicyScreen(
     val glassHighlight = glassTint.highlight(isDarkTheme)
     val textColor = if (isDarkTheme) Color(0xFFF0F0F5).copy(alpha = 0.95f) else scheme.onSurface
     val mutedColor = if (isDarkTheme) Color(0xFFB8B8D1).copy(alpha = 0.82f) else scheme.onSurfaceVariant
-    val adsDataCollection = stringResource(R.string.privacy_ads_data_collection)
-    val adsSharing = stringResource(R.string.privacy_ads_sharing)
 
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -158,7 +156,7 @@ fun PrivacyPolicyScreen(
                             fontWeight = FontWeight.Bold,
                         )
                         Spacer(modifier = Modifier.height(8.dp))
-                        PrivacyParagraph("发布日期：2026 年 6 月 20 日\n更新日期：2026 年 12 月 7 日\n生效日期：2026 年 12 月 7 日", mutedColor)
+                        PrivacyParagraph("发布日期：2026 年 6 月 20 日\n更新日期：2026 年 12 月 15 日\n生效日期：2026 年 12 月 15 日", mutedColor)
                         Spacer(modifier = Modifier.height(8.dp))
                         PrivacyParagraph("Neko歌姬计划由 Neko歌姬计划运营方（Fantasy Network「梦幻网络」）提供音乐搜索、在线播放、收藏、歌单、上传、客户端播放、会员及相关服务。", mutedColor)
                     }
@@ -173,7 +171,6 @@ fun PrivacyPolicyScreen(
                             "听歌识曲：仅在您主动使用该功能时持续采集最长 20 秒的环境音频；应用在前台或后台均使用麦克风，并在监听过程中分段上传至自有服务器，与正式曲库的声纹索引进行匹配；录音仅用于当次识别，处理完成后即删除。",
                             "会员和支付：用户 ID、会员套餐、订单号、支付方式、支付状态、支付回调结果和订单时间，用于创建订单、确认支付结果、开通权益和处理售后。我们不会收集完整银行卡号或支付账户密码。",
                             "Android 本地音乐、桌面歌词、通知和更新：本地音频文件信息、文件名、音频元数据或文件路径、通知状态、更新包下载状态、桌面歌词开关和显示状态，用于扫描本地音乐、后台播放、通知、桌面歌词和客户端更新。",
-                            adsDataCollection,
                         ),
                         textColor = textColor,
                         mutedColor = mutedColor,
@@ -219,7 +216,6 @@ fun PrivacyPolicyScreen(
                         title = "四、委托处理、共享、转让和公开披露",
                         body = listOf(
                             "我们不会出售您的个人信息。为了实现特定功能，我们可能在必要范围内向支付服务、邮件或验证码服务、网易云音乐/QQ 音乐等歌单来源、文件存储/CDN/下载服务、应用商店或审核平台提供必要信息。",
-                            adsSharing,
                             "除取得您的明确同意、依法需要、保护用户或公众重大合法权益、公司合并分立或资产转让等法律允许情形外，我们不会转让或公开披露您的个人信息。"
                         ),
                         textColor = textColor,

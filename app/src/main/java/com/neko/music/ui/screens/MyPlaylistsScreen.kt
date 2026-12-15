@@ -54,7 +54,6 @@ import androidx.activity.compose.BackHandler
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import coil3.compose.AsyncImage
 import com.neko.music.R
-import com.neko.music.ads.NekoBannerAd
 import com.neko.music.util.KugouMusicPlaylistImport
 import com.neko.music.util.NeteasePlaylistImport
 import com.neko.music.util.QqMusicPlaylistImport
@@ -701,8 +700,6 @@ fun MyPlaylistsScreen(
                                         }
                                     }
                                 }
-
-                                NekoBannerAd(modifier = Modifier.fillMaxWidth())
                             }
                         }
                     }

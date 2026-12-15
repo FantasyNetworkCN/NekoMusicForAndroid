@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.neko.music.R
-import com.neko.music.ads.NekoBannerAd
 import com.neko.music.data.api.MusicApi
 import com.neko.music.data.model.Music
 import com.neko.music.service.MusicPlayerManager
@@ -299,9 +298,6 @@ fun RankingScreen(
                                     accent = accent,
                                     onClick = { playMusic(music) },
                                 )
-                            }
-                            item(key = "ranking-banner") {
-                                NekoBannerAd(modifier = Modifier.fillMaxWidth())
                             }
                         }
 
