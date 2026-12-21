@@ -958,4 +958,15 @@
     <string name="playlist_music_count">%d 首</string>
     <string name="select">选择</string>
     <string name="selected">已选择</string>
+
+    <string name="settings_terms_title">用户协议</string>
+    <string name="settings_terms_subtitle">使用 Neko歌姬计划服务的权利与义务</string>
+    <string name="legal_privacy_title">隐私政策</string>
+    <string name="legal_terms_title">用户协议</string>
+    <string name="legal_published">发布日期</string>
+    <string name="legal_updated">更新日期</string>
+    <string name="legal_effective">生效日期</string>
+    <string name="legal_loading">正在加载法律文档…</string>
+    <string name="legal_load_failed">法律文档加载失败，请稍后重试</string>
+    <string name="legal_retry">重试</string>
 </resources>

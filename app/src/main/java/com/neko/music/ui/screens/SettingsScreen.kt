@@ -74,6 +74,7 @@ fun SettingsScreen(
     onNavigateToPersonalization: () -> Unit = {},
     onNavigateToLyricsStyle: () -> Unit = {},
     onNavigateToPrivacyPolicy: () -> Unit = {},
+    onNavigateToTerms: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -273,6 +274,9 @@ fun SettingsScreen(
         SettingsSearchEntry(SettingsEntryId.Privacy, SettingsSectionId.About,
             stringResource(R.string.settings_privacy_title), stringResource(R.string.settings_privacy_subtitle), aboutTitle,
             "隐私 权限 privacy permissions"),
+        SettingsSearchEntry(SettingsEntryId.Terms, SettingsSectionId.About,
+            stringResource(R.string.settings_terms_title), stringResource(R.string.settings_terms_subtitle), aboutTitle,
+            "用户协议 条款 terms agreement"),
     )
     val visibleEntries = filterSettingsEntries(entries, search)
 
@@ -425,6 +429,10 @@ fun SettingsScreen(
                                                     SettingsEntryId.Privacy -> SettingItem(
                                                         NekoSymbol.Book, item.title, item.subtitle,
                                                         showSeparator = separator, onClick = onNavigateToPrivacyPolicy,
+                                                    )
+                                                    SettingsEntryId.Terms -> SettingItem(
+                                                        NekoSymbol.Book, item.title, item.subtitle,
+                                                        showSeparator = separator, onClick = onNavigateToTerms,
                                                     )
                                                     SettingsEntryId.Haptics -> Unit
                                                 }

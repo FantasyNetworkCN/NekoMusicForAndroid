@@ -979,4 +979,15 @@
     <string name="playlist_music_count">%d tracks</string>
     <string name="select">Select</string>
     <string name="selected">Selected</string>
+
+    <string name="settings_terms_title">User agreement</string>
+    <string name="settings_terms_subtitle">Rights and obligations when using NekoMusic</string>
+    <string name="legal_privacy_title">Privacy policy</string>
+    <string name="legal_terms_title">User agreement</string>
+    <string name="legal_published">Published</string>
+    <string name="legal_updated">Updated</string>
+    <string name="legal_effective">Effective</string>
+    <string name="legal_loading">Loading legal documents…</string>
+    <string name="legal_load_failed">Failed to load legal documents. Please try again later</string>
+    <string name="legal_retry">Retry</string>
 </resources>
