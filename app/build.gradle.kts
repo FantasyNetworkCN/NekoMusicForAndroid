@@ -39,8 +39,8 @@ android {
         applicationId = "com.neko.music"
         minSdk = 24
         targetSdk = 37
-        versionCode = 118
-        versionName = "20261215"
+        versionCode = 119
+        versionName = "20261221"
 
         vectorDrawables.useSupportLibrary = true
 
