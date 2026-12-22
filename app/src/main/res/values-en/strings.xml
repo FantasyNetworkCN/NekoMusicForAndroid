@@ -566,7 +566,7 @@
     <string name="qishui_playlist_id_hint">Paste the Qishui playlist link, short link, or ID</string>
     <string name="import_kugou_playlist_id_invalid">Playlist ID not found. Please paste the KuGou Music share link or playlist ID.</string>
     <string name="import_qishui_playlist_id_invalid">Invalid Qishui playlist link or ID, or the input is too long.</string>
-    <string name="import_netease_processing">Matching and importing…</string>
+    <string name="import_playlist_started">Importing playlist. You can keep using the app.</string>
     <string name="import_netease_import_success">Imported %1$d track(s)</string>
     <string name="import_netease_import_partial">Imported %1$d, %2$d could not be added</string>
     <string name="import_netease_import_failed">Import failed: %1$s</string>

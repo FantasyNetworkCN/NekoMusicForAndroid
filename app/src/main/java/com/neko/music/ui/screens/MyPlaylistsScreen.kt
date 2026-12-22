@@ -44,7 +44,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,11 +63,9 @@ import coil3.request.crossfade
 import com.neko.music.ui.theme.isAppDarkTheme
 import coil3.request.error
 import coil3.request.placeholder
+import com.neko.music.data.manager.ExternalPlaylistImportManager
 import com.neko.music.data.manager.TokenManager
 import com.neko.music.data.api.ExternalPlaylistPullApi
-import com.neko.music.data.api.ExternalPullCallbacks
-import com.neko.music.data.api.ExternalPullProgress
-import com.neko.music.data.api.ExternalPullTrack
 import com.neko.music.data.api.PlaylistApi
 import com.neko.music.data.api.PlaylistMusicListResponse
 import com.neko.music.data.api.PlaylistListResponse
@@ -86,7 +83,6 @@ import com.neko.music.ui.components.LocalLiquidLayerBackdrop
 import com.neko.music.ui.components.NekoAdaptivePageContent
 import com.neko.music.ui.components.NekoBasicTextField
 import com.neko.music.ui.components.NekoRowSkeleton
-import com.neko.music.ui.components.NekoInlineSkeleton
 import com.neko.music.ui.components.rememberLiquidPageBackdrop
 import com.neko.music.ui.components.isLiquidGlassEffectActive
 import kotlinx.coroutines.launch
@@ -107,7 +103,6 @@ fun MyPlaylistsScreen(
     val tokenManager = remember { TokenManager(context) }
     val playlistApi = remember { PlaylistApi(tokenManager.getToken(), context) }
     val favoriteApi = remember { FavoriteApi(context) }
-    val externalPullApi = remember { ExternalPlaylistPullApi() }
     
     // 预加载字符串资源
     val pleaseLoginFirst = stringResource(id = R.string.please_login_first)
@@ -331,6 +326,13 @@ fun MyPlaylistsScreen(
         }
     }
 
+    // 后台导入完成后刷新列表；离开本页期间完成的导入会在返回时由初始化逻辑重新加载
+    LaunchedEffect(Unit) {
+        ExternalPlaylistImportManager.completed.collect {
+            refreshData()
+        }
+    }
+
     // 获取完整的歌单列表
     val allPlaylists = remember(playlists, favoritePlaylists, favoritesCount) {
         listOf(
@@ -357,15 +359,6 @@ fun MyPlaylistsScreen(
     var qishuiPlaylistId by remember { mutableStateOf("") }
     var importDestination by remember { mutableStateOf<ImportDestination?>(null) }
     var importNewPlaylistName by remember { mutableStateOf("") }
-    var isNeteaseImportLoading by remember { mutableStateOf(false) }
-    var isQqImportLoading by remember { mutableStateOf(false) }
-    var isKugouImportLoading by remember { mutableStateOf(false) }
-    var isQishuiImportLoading by remember { mutableStateOf(false) }
-    var importProgress by remember { mutableStateOf(ImportProgress()) }
-    val importNeteaseProcessing = stringResource(R.string.import_netease_processing)
-    val importQqProcessing = stringResource(R.string.import_netease_processing)
-    val importKugouProcessing = stringResource(R.string.import_netease_processing)
-    val importQishuiProcessing = stringResource(R.string.import_netease_processing)
     val importNewPlaylistLabel = stringResource(R.string.import_destination_new_playlist)
 
     val importDestinationOptions = remember(playlists, importNewPlaylistLabel) {
@@ -749,10 +742,6 @@ fun MyPlaylistsScreen(
                 destinationOptions = importDestinationOptions,
                 selectedDestination = importDestination,
                 newPlaylistName = importNewPlaylistName,
-                isLoading = isNeteaseImportLoading,
-                loadingText = importLoadingText(importNeteaseProcessing, importProgress),
-                progressFraction = importProgress.fraction,
-                detailText = importDetailText(importProgress),
                 sampleBackdrop = pageBackdrop,
                 dialogTitleText = stringResource(R.string.import_netease_playlist_title),
                 idHintText = stringResource(R.string.netease_playlist_id_hint),
@@ -790,60 +779,20 @@ fun MyPlaylistsScreen(
                         ).show()
                         return@PlaylistIdDialog
                     }
-                    scope.launch {
-                        isNeteaseImportLoading = true
-                        importProgress = ImportProgress()
-                        try {
-                            externalPullApi.pull(
-                                source = ExternalPlaylistPullApi.SOURCE_NETEASE,
-                                externalPlaylistId = sourceId,
-                                targetPlaylistId = targetPlaylistId,
-                                targetPlaylistName = targetPlaylistName,
-                                token = token,
-                                callbacks = ExternalPullCallbacks(
-                                    onStart = { start ->
-                                        importProgress = ImportProgress(total = start.total)
-                                    },
-                                    onTrack = { track ->
-                                        importProgress = applyPullTrack(importProgress, track)
-                                    },
-                                    onProgress = { progress ->
-                                        importProgress = applyPullProgress(importProgress, progress)
-                                    },
-                                    onDone = { summary ->
-                                        showImportSummaryToast(
-                                            context = context,
-                                            added = summary.imported + summary.existed,
-                                            failed = summary.failed,
-                                        )
-                                        scope.launch { refreshData() }
-                                    },
-                                    onError = { message ->
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(
-                                                R.string.import_netease_import_failed,
-                                                message,
-                                            ),
-                                            Toast.LENGTH_LONG,
-                                        ).show()
-                                    },
-                                ),
-                            ).also { result ->
-                                if (result.isSuccess) {
-                                    showNeteasePlaylistIdDialog = false
-                                    neteasePlaylistId = ""
-                                    importDestination = null
-                                    importNewPlaylistName = ""
-                                }
-                            }
-                        } finally {
-                            isNeteaseImportLoading = false
-                        }
-                    }
+                    ExternalPlaylistImportManager.start(
+                        context = context,
+                        source = ExternalPlaylistPullApi.SOURCE_NETEASE,
+                        externalPlaylistId = sourceId,
+                        targetPlaylistId = targetPlaylistId,
+                        targetPlaylistName = targetPlaylistName,
+                        token = token,
+                    )
+                    showNeteasePlaylistIdDialog = false
+                    neteasePlaylistId = ""
+                    importDestination = null
+                    importNewPlaylistName = ""
                 },
                 onDismiss = {
-                    if (isNeteaseImportLoading) return@PlaylistIdDialog
                     showNeteasePlaylistIdDialog = false
                     neteasePlaylistId = ""
                     importDestination = null
@@ -858,10 +807,6 @@ fun MyPlaylistsScreen(
                 destinationOptions = importDestinationOptions,
                 selectedDestination = importDestination,
                 newPlaylistName = importNewPlaylistName,
-                isLoading = isQqImportLoading,
-                loadingText = importLoadingText(importQqProcessing, importProgress),
-                progressFraction = importProgress.fraction,
-                detailText = importDetailText(importProgress),
                 sampleBackdrop = pageBackdrop,
                 dialogTitleText = stringResource(R.string.import_qq_playlist_title),
                 idHintText = stringResource(R.string.qq_playlist_id_hint),
@@ -899,60 +844,20 @@ fun MyPlaylistsScreen(
                         ).show()
                         return@PlaylistIdDialog
                     }
-                    scope.launch {
-                        isQqImportLoading = true
-                        importProgress = ImportProgress()
-                        try {
-                            externalPullApi.pull(
-                                source = ExternalPlaylistPullApi.SOURCE_QQ,
-                                externalPlaylistId = sourceId,
-                                targetPlaylistId = targetPlaylistId,
-                                targetPlaylistName = targetPlaylistName,
-                                token = token,
-                                callbacks = ExternalPullCallbacks(
-                                    onStart = { start ->
-                                        importProgress = ImportProgress(total = start.total)
-                                    },
-                                    onTrack = { track ->
-                                        importProgress = applyPullTrack(importProgress, track)
-                                    },
-                                    onProgress = { progress ->
-                                        importProgress = applyPullProgress(importProgress, progress)
-                                    },
-                                    onDone = { summary ->
-                                        showImportSummaryToast(
-                                            context = context,
-                                            added = summary.imported + summary.existed,
-                                            failed = summary.failed,
-                                        )
-                                        scope.launch { refreshData() }
-                                    },
-                                    onError = { message ->
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(
-                                                R.string.import_netease_import_failed,
-                                                message,
-                                            ),
-                                            Toast.LENGTH_LONG,
-                                        ).show()
-                                    },
-                                ),
-                            ).also { result ->
-                                if (result.isSuccess) {
-                                    showQqPlaylistIdDialog = false
-                                    qqPlaylistId = ""
-                                    importDestination = null
-                                    importNewPlaylistName = ""
-                                }
-                            }
-                        } finally {
-                            isQqImportLoading = false
-                        }
-                    }
+                    ExternalPlaylistImportManager.start(
+                        context = context,
+                        source = ExternalPlaylistPullApi.SOURCE_QQ,
+                        externalPlaylistId = sourceId,
+                        targetPlaylistId = targetPlaylistId,
+                        targetPlaylistName = targetPlaylistName,
+                        token = token,
+                    )
+                    showQqPlaylistIdDialog = false
+                    qqPlaylistId = ""
+                    importDestination = null
+                    importNewPlaylistName = ""
                 },
                 onDismiss = {
-                    if (isQqImportLoading) return@PlaylistIdDialog
                     showQqPlaylistIdDialog = false
                     qqPlaylistId = ""
                     importDestination = null
@@ -967,10 +872,6 @@ fun MyPlaylistsScreen(
                 destinationOptions = importDestinationOptions,
                 selectedDestination = importDestination,
                 newPlaylistName = importNewPlaylistName,
-                isLoading = isKugouImportLoading,
-                loadingText = importLoadingText(importKugouProcessing, importProgress),
-                progressFraction = importProgress.fraction,
-                detailText = importDetailText(importProgress),
                 sampleBackdrop = pageBackdrop,
                 dialogTitleText = stringResource(R.string.import_kugou_playlist_title),
                 idHintText = stringResource(R.string.kugou_playlist_id_hint),
@@ -1009,60 +910,20 @@ fun MyPlaylistsScreen(
                         ).show()
                         return@PlaylistIdDialog
                     }
-                    scope.launch {
-                        isKugouImportLoading = true
-                        importProgress = ImportProgress()
-                        try {
-                            externalPullApi.pull(
-                                source = ExternalPlaylistPullApi.SOURCE_KUGOU,
-                                externalPlaylistId = sourceId,
-                                targetPlaylistId = targetPlaylistId,
-                                targetPlaylistName = targetPlaylistName,
-                                token = token,
-                                callbacks = ExternalPullCallbacks(
-                                    onStart = { start ->
-                                        importProgress = ImportProgress(total = start.total)
-                                    },
-                                    onTrack = { track ->
-                                        importProgress = applyPullTrack(importProgress, track)
-                                    },
-                                    onProgress = { progress ->
-                                        importProgress = applyPullProgress(importProgress, progress)
-                                    },
-                                    onDone = { summary ->
-                                        showImportSummaryToast(
-                                            context = context,
-                                            added = summary.imported + summary.existed,
-                                            failed = summary.failed,
-                                        )
-                                        scope.launch { refreshData() }
-                                    },
-                                    onError = { message ->
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(
-                                                R.string.import_netease_import_failed,
-                                                message,
-                                            ),
-                                            Toast.LENGTH_LONG,
-                                        ).show()
-                                    },
-                                ),
-                            ).also { result ->
-                                if (result.isSuccess) {
-                                    showKugouPlaylistIdDialog = false
-                                    kugouPlaylistId = ""
-                                    importDestination = null
-                                    importNewPlaylistName = ""
-                                }
-                            }
-                        } finally {
-                            isKugouImportLoading = false
-                        }
-                    }
+                    ExternalPlaylistImportManager.start(
+                        context = context,
+                        source = ExternalPlaylistPullApi.SOURCE_KUGOU,
+                        externalPlaylistId = sourceId,
+                        targetPlaylistId = targetPlaylistId,
+                        targetPlaylistName = targetPlaylistName,
+                        token = token,
+                    )
+                    showKugouPlaylistIdDialog = false
+                    kugouPlaylistId = ""
+                    importDestination = null
+                    importNewPlaylistName = ""
                 },
                 onDismiss = {
-                    if (isKugouImportLoading) return@PlaylistIdDialog
                     showKugouPlaylistIdDialog = false
                     kugouPlaylistId = ""
                     importDestination = null
@@ -1077,10 +938,6 @@ fun MyPlaylistsScreen(
                 destinationOptions = importDestinationOptions,
                 selectedDestination = importDestination,
                 newPlaylistName = importNewPlaylistName,
-                isLoading = isQishuiImportLoading,
-                loadingText = importLoadingText(importQishuiProcessing, importProgress),
-                progressFraction = importProgress.fraction,
-                detailText = importDetailText(importProgress),
                 sampleBackdrop = pageBackdrop,
                 dialogTitleText = stringResource(R.string.import_qishui_playlist_title),
                 idHintText = stringResource(R.string.qishui_playlist_id_hint),
@@ -1106,43 +963,20 @@ fun MyPlaylistsScreen(
                         Toast.makeText(context, context.getString(R.string.import_destination_label), Toast.LENGTH_SHORT).show()
                         return@PlaylistIdDialog
                     }
-                    scope.launch {
-                        isQishuiImportLoading = true
-                        importProgress = ImportProgress()
-                        try {
-                            externalPullApi.pull(
-                                source = ExternalPlaylistPullApi.SOURCE_QISHUI,
-                                externalPlaylistId = sourceId,
-                                targetPlaylistId = targetPlaylistId,
-                                targetPlaylistName = targetPlaylistName,
-                                token = token,
-                                callbacks = ExternalPullCallbacks(
-                                    onStart = { start -> importProgress = ImportProgress(total = start.total) },
-                                    onTrack = { track -> importProgress = applyPullTrack(importProgress, track) },
-                                    onProgress = { progress -> importProgress = applyPullProgress(importProgress, progress) },
-                                    onDone = { summary ->
-                                        showImportSummaryToast(context, summary.imported + summary.existed, summary.failed)
-                                        scope.launch { refreshData() }
-                                    },
-                                    onError = { message ->
-                                        Toast.makeText(context, context.getString(R.string.import_netease_import_failed, message), Toast.LENGTH_LONG).show()
-                                    },
-                                ),
-                            ).also { result ->
-                                if (result.isSuccess) {
-                                    showQishuiPlaylistIdDialog = false
-                                    qishuiPlaylistId = ""
-                                    importDestination = null
-                                    importNewPlaylistName = ""
-                                }
-                            }
-                        } finally {
-                            isQishuiImportLoading = false
-                        }
-                    }
+                    ExternalPlaylistImportManager.start(
+                        context = context,
+                        source = ExternalPlaylistPullApi.SOURCE_QISHUI,
+                        externalPlaylistId = sourceId,
+                        targetPlaylistId = targetPlaylistId,
+                        targetPlaylistName = targetPlaylistName,
+                        token = token,
+                    )
+                    showQishuiPlaylistIdDialog = false
+                    qishuiPlaylistId = ""
+                    importDestination = null
+                    importNewPlaylistName = ""
                 },
                 onDismiss = {
-                    if (isQishuiImportLoading) return@PlaylistIdDialog
                     showQishuiPlaylistIdDialog = false
                     qishuiPlaylistId = ""
                     importDestination = null
@@ -1446,56 +1280,6 @@ private sealed class ImportDestination {
     data object NewPlaylist : ImportDestination()
 }
 
-private data class ImportProgress(
-    val total: Int = 0,
-    val finished: Int = 0,
-    val currentTitle: String = "",
-    val downloadPercent: Int = -1,
-) {
-    /** 有总数时才给确定进度，否则让界面显示转圈。 */
-    val fraction: Float?
-        get() = if (total > 0) (finished.toFloat() / total).coerceIn(0f, 1f) else null
-}
-
-private fun importLoadingText(base: String, progress: ImportProgress): String = buildString {
-    append(base)
-    if (progress.total > 0) {
-        append(" ${progress.finished}/${progress.total}")
-    }
-}
-
-private fun importDetailText(progress: ImportProgress): String {
-    val title = progress.currentTitle
-    val percent = if (progress.downloadPercent in 0..100) "${progress.downloadPercent}%" else ""
-    return when {
-        title.isBlank() -> percent
-        percent.isBlank() -> title
-        else -> "$title · $percent"
-    }
-}
-
-private fun applyPullTrack(current: ImportProgress, track: ExternalPullTrack): ImportProgress {
-    val total = if (track.total > 0) track.total else current.total
-    return if (track.status == "downloading" || track.status == "matching") {
-        current.copy(
-            total = total,
-            currentTitle = listOf(track.title, track.artist)
-                .filter { it.isNotBlank() }
-                .joinToString(" — "),
-            downloadPercent = -1,
-        )
-    } else {
-        current.copy(
-            total = total,
-            finished = current.finished + 1,
-            downloadPercent = -1,
-        )
-    }
-}
-
-private fun applyPullProgress(current: ImportProgress, progress: ExternalPullProgress): ImportProgress =
-    if (progress.percent in 0..100) current.copy(downloadPercent = progress.percent) else current
-
 private data class ImportDestinationOption(
     val destination: ImportDestination,
     val label: String,
@@ -1660,10 +1444,6 @@ private fun PlaylistIdDialog(
     destinationOptions: List<ImportDestinationOption>,
     selectedDestination: ImportDestination?,
     newPlaylistName: String,
-    isLoading: Boolean,
-    loadingText: String,
-    progressFraction: Float?,
-    detailText: String,
     sampleBackdrop: LayerBackdrop,
     dialogTitleText: String,
     idHintText: String,
@@ -1693,14 +1473,13 @@ private fun PlaylistIdDialog(
     val placeholderColor = if (isDark) MyPlaylistsDarkPlaceholderText else scheme.onSurfaceVariant
     val scrollState = rememberScrollState()
     val showNewPlaylistName = selectedDestination is ImportDestination.NewPlaylist
-    val canConfirm = !isLoading &&
-        playlistId.isNotBlank() &&
+    val canConfirm = playlistId.isNotBlank() &&
         selectedDestination != null &&
         (!showNewPlaylistName || newPlaylistName.isNotBlank())
 
     GlassDialogOverlay(
         sampleBackdrop = sampleBackdrop,
-        onDismiss = { if (!isLoading) onDismiss() },
+        onDismiss = onDismiss,
     ) {
         GlassSurface(
             modifier = Modifier
@@ -1720,12 +1499,11 @@ private fun PlaylistIdDialog(
             liquidLensHeight = dialogGlass.liquid.lensHeight,
             liquidLensAmount = dialogGlass.liquid.lensAmount,
         ) {
-            Box {
-                Column(
-                    modifier = Modifier
-                        .padding(28.dp)
-                        .verticalScroll(scrollState),
-                ) {
+            Column(
+                modifier = Modifier
+                    .padding(28.dp)
+                    .verticalScroll(scrollState),
+            ) {
                 Text(
                     text = title,
                     fontSize = 22.sp,
@@ -1833,7 +1611,6 @@ private fun PlaylistIdDialog(
                 ) {
                     TextButton(
                         onClick = onDismiss,
-                        enabled = !isLoading,
                     ) {
                         Text(
                             text = cancelText,
@@ -1878,52 +1655,6 @@ private fun PlaylistIdDialog(
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 20.dp),
                             )
-                        }
-                    }
-                }
-                }
-                if (isLoading) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(Color.Black.copy(alpha = 0.45f))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {},
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                            modifier = Modifier.padding(horizontal = 40.dp),
-                        ) {
-                            if (progressFraction != null) {
-                                LinearProgressIndicator(
-                                    progress = { progressFraction.coerceIn(0f, 1f) },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(8.dp),
-                                    color = RoseRed,
-                                )
-                            } else {
-                                NekoInlineSkeleton(width = 160.dp, height = 8.dp)
-                            }
-                            Text(
-                                text = loadingText,
-                                fontSize = 15.sp,
-                                color = titleColor,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            if (detailText.isNotBlank()) {
-                                Text(
-                                    text = detailText,
-                                    fontSize = 13.sp,
-                                    color = titleColor.copy(alpha = 0.75f),
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
                         }
                     }
                 }
@@ -2264,23 +1995,4 @@ fun PlaylistDialog(
             }
         }
     }
-}
-
-private fun showImportSummaryToast(
-    context: android.content.Context,
-    added: Int,
-    failed: Int,
-) {
-    val text = when {
-        failed > 0 && added > 0 ->
-            context.getString(R.string.import_netease_import_partial, added, failed)
-        added > 0 ->
-            context.getString(R.string.import_netease_import_success, added)
-        else ->
-            context.getString(
-                R.string.import_netease_import_failed,
-                context.getString(R.string.import_netease_no_matched_to_import),
-            )
-    }
-    Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 }
