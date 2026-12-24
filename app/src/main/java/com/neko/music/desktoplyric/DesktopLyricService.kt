@@ -975,11 +975,15 @@ class DesktopLyricService : Service() {
             val result = musicApi.getMusicLyricsPayload(currentMusic)
             result.fold(
                 onSuccess = { payload ->
-                    currentLyrics = if (payload.richLines.isNotEmpty()) {
-                        payload.richLines.map { line ->
+                    val foregroundLines = payload.richLines.filter { !it.background }
+                    currentLyrics = if (foregroundLines.isNotEmpty()) {
+                        foregroundLines.map { line ->
+                            val wordText = line.words.joinToString(separator = "") { it.text }
+                            val displayText = cleanDesktopLyricText(line.text)
+                                .ifBlank { cleanDesktopLyricText(wordText) }
                             LrcLine(
                                 time = line.startMs / 1000f,
-                                text = cleanDesktopLyricText(line.text),
+                                text = displayText,
                                 translation = cleanDesktopLyricText(line.translation)
                                     .takeIf { it.isNotEmpty() },
                                 romanization = cleanDesktopLyricText(line.romanization)
@@ -1063,14 +1067,20 @@ class DesktopLyricService : Service() {
                     }
                 }
                 
-                result.add(
-                    LrcLine(
-                        time = time,
-                        text = text,
-                        translation = translation,
-                        syllables = syllables,
+                val trimmedText = text.trim()
+                val isBackground = trimmedText.length >= 2 &&
+                    ((trimmedText.first() == '(' && trimmedText.last() == ')') ||
+                        (trimmedText.first() == '（' && trimmedText.last() == '）'))
+                if (!isBackground) {
+                    result.add(
+                        LrcLine(
+                            time = time,
+                            text = text,
+                            translation = translation,
+                            syllables = syllables,
+                        )
                     )
-                )
+                }
 
                 // 如果有翻译行，跳过它
                 if (hasTranslation) {

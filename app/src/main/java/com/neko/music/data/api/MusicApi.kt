@@ -7,6 +7,7 @@ import com.neko.music.data.model.BatchSearchRequest
 import com.neko.music.data.model.LyricsPayload
 import com.neko.music.data.model.Music
 import com.neko.music.data.model.RichLyricLine
+import com.neko.music.data.model.RichLyricRuby
 import com.neko.music.data.model.RichLyricWord
 import com.neko.music.data.model.SearchItem
 import com.neko.music.data.model.SearchRequest
@@ -25,6 +26,7 @@ import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType.Application.Json
@@ -384,12 +386,13 @@ class MusicApi(private val context: Context) {
         }
 
         var cachedPlainFallback: String? = null
-        // 只有字级缓存才能直接返回；旧版纯 LRC 缓存继续请求服务端升级。
+        var cachedRichFallback: String? = null
         if (cacheManager.isCacheEnabled()) {
             val cachedLyrics = cacheManager.getCachedLyricsContent(music.id)
             val cachedRichLyrics = cacheManager.getCachedRichLyricsContent(music.id)
             cachedPlainFallback = cachedLyrics
-            if (cachedRichLyrics != null) {
+            cachedRichFallback = cachedRichLyrics
+            if (hasUsableLyricsCache(cachedLyrics, cachedRichLyrics)) {
                 Log.d("MusicApi", "使用缓存歌词: ${music.id}")
                 return Result.success(
                     LyricsPayload(
@@ -423,9 +426,10 @@ class MusicApi(private val context: Context) {
             )
 
             if (success) {
-                // 仅在缓存启用时缓存歌词
                 if (cacheManager.isCacheEnabled()) {
-                    cacheManager.cacheLyrics(music.id, data)
+                    if (data.isNotBlank()) {
+                        cacheManager.cacheLyrics(music.id, data)
+                    }
                     if (!richJson.isNullOrBlank()) {
                         cacheManager.cacheRichLyrics(music.id, richJson)
                     }
@@ -436,6 +440,14 @@ class MusicApi(private val context: Context) {
             }
         } catch (e: Exception) {
             Log.e("MusicApi", "Fetch lyrics error${e.protocolLogSuffixOrEmpty()}", e)
+            if (!cachedRichFallback.isNullOrBlank()) {
+                return Result.success(
+                    LyricsPayload(
+                        lyrics = sanitizeLyricsJsonEscapes(cachedPlainFallback.orEmpty()),
+                        richLines = parseRichLyricsJson(cachedRichFallback),
+                    )
+                )
+            }
             if (!cachedPlainFallback.isNullOrBlank()) {
                 return Result.success(
                     LyricsPayload(sanitizeLyricsJsonEscapes(cachedPlainFallback))
@@ -566,6 +578,7 @@ class MusicApi(private val context: Context) {
 
             if (success && data != null) {
                 val music = json.decodeFromJsonElement<Music>(data)
+                cacheLyricsFromMusicInfo(id, data)
                 Log.d("MusicApi", "Music info loaded: ${music.title} - ${music.artist}${response.protocolLogSuffix()}")
                 Result.success(music)
             } else {
@@ -575,6 +588,54 @@ class MusicApi(private val context: Context) {
         } catch (e: Exception) {
             Log.e("MusicApi", "Get music info error${e.protocolLogSuffixOrEmpty()}", e)
             Result.failure(e)
+        }
+    }
+
+    /**
+     * 轻量复核在线曲目是否可播放。
+     *
+     * `/api/music/file/{id}` 在解析音质与记录播放前会先校验播放权限：禁播返回 403；
+     * 可播放时因 `separate=invalid` 直接返回 400，不触发音质解析、不计播放次数，
+     * 也不会像 `/api/music/info/{id}` 那样重复下载整份歌词。
+     * 返回 [PlayabilityProbeResult.UNSUPPORTED] 表示当前服务端不支持该探测方式，
+     * 调用方应回退到完整详情接口。
+     */
+    internal suspend fun checkMusicPlayable(id: Int): PlayabilityProbeResult {
+        if (id <= 0) return PlayabilityProbeResult.UNKNOWN
+        return try {
+            val response = client.get("$baseUrl/api/music/file/$id") {
+                parameter("separate", "invalid")
+                TokenManager.processToken()?.takeIf { it.isNotBlank() }?.let {
+                    header("Authorization", it)
+                }
+            }
+            classifyPlayabilityProbeStatus(response.status.value).also { result ->
+                if (result == PlayabilityProbeResult.UNKNOWN) {
+                    Log.d(
+                        "MusicApi",
+                        "轻量复核播放权限返回未知状态: id=$id, status=${response.status.value}" +
+                            response.protocolLogSuffix(),
+                    )
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("MusicApi", "轻量复核播放权限失败: $id", e)
+            PlayabilityProbeResult.UNKNOWN
+        }
+    }
+
+    private suspend fun cacheLyricsFromMusicInfo(musicId: Int, data: JsonElement) {
+        if (!cacheManager.isCacheEnabled()) return
+        val dataObject = data as? JsonObject ?: return
+        val lyrics = extractLyricsFromData(dataObject)
+        if (lyrics.isNotBlank()) {
+            cacheManager.cacheLyrics(musicId, lyrics)
+        }
+        val richJson = dataObject["lyricsRich"]?.takeUnless { it is JsonNull }?.toString()
+        if (!richJson.isNullOrBlank()) {
+            cacheManager.cacheRichLyrics(musicId, richJson)
         }
     }
 
@@ -610,22 +671,34 @@ class MusicApi(private val context: Context) {
             val rows = root["lines"] as? JsonArray ?: return emptyList()
             rows.mapNotNull { rowElement ->
                 val row = rowElement as? JsonObject ?: return@mapNotNull null
-                val text = jsonLyricText(row["text"])
+                val text = jsonFirstText(row, "text", "word")
                 val words = (row["words"] as? JsonArray).orEmpty().mapNotNull { wordElement ->
                     val word = wordElement as? JsonObject ?: return@mapNotNull null
+                    val ruby = (word["ruby"] as? JsonArray).orEmpty().mapNotNull { rubyElement ->
+                        val rubyRow = rubyElement as? JsonObject ?: return@mapNotNull null
+                        RichLyricRuby(
+                            startMs = jsonFirstLong(rubyRow, "startMs", "startTime"),
+                            endMs = jsonFirstLong(rubyRow, "endMs", "endTime"),
+                            text = jsonFirstText(rubyRow, "text", "word"),
+                        )
+                    }
                     RichLyricWord(
-                        startMs = jsonLong(word["startMs"]),
-                        endMs = jsonLong(word["endMs"]),
-                        text = jsonLyricText(word["text"]),
+                        startMs = jsonFirstLong(word, "startMs", "startTime"),
+                        endMs = jsonFirstLong(word, "endMs", "endTime"),
+                        text = jsonFirstText(word, "text", "word"),
+                        romanization = jsonFirstText(word, "romanWord", "romanization"),
+                        obscene = jsonFirstBoolean(word, "obscene"),
+                        ruby = ruby,
                     )
                 }
                 RichLyricLine(
-                    startMs = jsonLong(row["startMs"]),
-                    endMs = jsonLong(row["endMs"]),
+                    startMs = jsonFirstLong(row, "startMs", "startTime"),
+                    endMs = jsonFirstLong(row, "endMs", "endTime"),
                     text = text,
-                    translation = jsonLyricText(row["translation"]),
-                    romanization = jsonLyricText(row["romanization"]),
-                    background = (row["background"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
+                    translation = jsonFirstText(row, "translation", "translatedLyric"),
+                    romanization = jsonFirstText(row, "romanization", "romanLyric"),
+                    background = jsonFirstBoolean(row, "background", "isBG"),
+                    duet = jsonFirstBoolean(row, "duet", "isDuet"),
                     words = words,
                 )
             }
@@ -635,12 +708,41 @@ class MusicApi(private val context: Context) {
         }
     }
 
-    private fun jsonLong(element: JsonElement?): Long =
-        (element as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L
+    private fun jsonFirstLong(row: JsonObject, vararg keys: String): Long =
+        keys.firstNotNullOfOrNull { key ->
+            (row[key] as? JsonPrimitive)?.content?.toLongOrNull()
+        } ?: 0L
+
+    private fun jsonFirstBoolean(row: JsonObject, vararg keys: String): Boolean =
+        keys.firstNotNullOfOrNull { key ->
+            (row[key] as? JsonPrimitive)?.content?.toBooleanStrictOrNull()
+        } ?: false
+
+    private fun jsonFirstText(row: JsonObject, vararg keys: String): String =
+        keys.firstNotNullOfOrNull { key ->
+            row[key]?.let(::jsonLyricText)?.takeIf { it.isNotBlank() }
+        }.orEmpty()
 
     /** 旧缓存中可能仍含 JSON 字面量 `\/`，读缓存时顺带规范化。 */
     private fun sanitizeLyricsJsonEscapes(text: String): String =
         text.replace("\\/", "/")
+}
+
+internal fun hasUsableLyricsCache(cachedLyrics: String?, cachedRichLyrics: String?): Boolean =
+    !cachedLyrics.isNullOrBlank() || !cachedRichLyrics.isNullOrBlank()
+
+internal enum class PlayabilityProbeResult {
+    PLAYABLE,
+    BLOCKED,
+    UNSUPPORTED,
+    UNKNOWN,
+}
+
+internal fun classifyPlayabilityProbeStatus(status: Int): PlayabilityProbeResult = when (status) {
+    403 -> PlayabilityProbeResult.BLOCKED
+    200, 400 -> PlayabilityProbeResult.PLAYABLE
+    404, 405 -> PlayabilityProbeResult.UNSUPPORTED
+    else -> PlayabilityProbeResult.UNKNOWN
 }
 
 /**

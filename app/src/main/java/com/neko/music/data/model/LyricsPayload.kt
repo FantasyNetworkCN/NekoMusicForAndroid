@@ -13,10 +13,20 @@ data class RichLyricLine(
     val translation: String = "",
     val romanization: String = "",
     val background: Boolean = false,
+    val duet: Boolean = false,
     val words: List<RichLyricWord> = emptyList(),
 )
 
 data class RichLyricWord(
+    val startMs: Long,
+    val endMs: Long,
+    val text: String,
+    val romanization: String = "",
+    val obscene: Boolean = false,
+    val ruby: List<RichLyricRuby> = emptyList(),
+)
+
+data class RichLyricRuby(
     val startMs: Long,
     val endMs: Long,
     val text: String,

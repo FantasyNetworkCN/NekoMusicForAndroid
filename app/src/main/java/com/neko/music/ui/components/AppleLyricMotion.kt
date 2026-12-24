@@ -4,40 +4,21 @@ import androidx.compose.animation.core.Easing
 import com.neko.music.ui.screens.LrcLine
 import java.text.BreakIterator
 import java.util.Locale
-import kotlin.math.abs
-import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-// 动画模型移植自 MeloX Android 的 Apple 主题。
+// 动效模型对齐 AMLL Web 端 LyricPlayer 的强调、上浮与渐变扫光参数。
 internal object AppleLyricMotion {
-    const val FocusPosition = 0.25f
-    const val CurrentLineScale = 1.02f
-    const val BlurIntensity = 0.8f
-    const val DistanceBlurScale = 1.05f
-    const val BlurSkipAlpha = 0.05f
+    const val InactiveLineScale = 0.97f
     const val FocusColorDurationMs = 120
-    const val BlurSmoothDurationMs = 160
-    const val CascadeDelayMs = 21f
-    const val CascadeDelayIncreaseMs = 5f
-    const val CascadeFollowingDelayMs = 30f
-    const val CascadeCatchUpRatio = 0.97f
-    const val CascadeChaseGradient = 0.70f
-    const val CascadeDurationMs = 740f
-    const val CascadeSnapThresholdMs = 260f
-    const val CascadeBounce = 0.26f
-    const val CascadeBounceGradient = 0.85f
-    const val ScaleBounce = 0.32f
-    const val ScaleDurationMs = 580
-    const val LongToneThresholdMs = 950f
-    const val LongToneMaxScale = 1.0625f
-    const val LongToneGlowPeak = 0.7f
-    const val GlowTailMs = 550f
-    const val LiftContinuationMs = 320f
     const val GradientWidth = 0.7f
     const val GradientReduction = 0.65f
+    const val BackgroundOpacity = 0.4f
+    const val SubLineOpacity = 0.3f
+    const val WordFloatEm = 0.05f
+    const val BackgroundWordFloatEm = 0.1f
 }
 
 internal data class KaraokeSyllableTiming(
@@ -55,9 +36,10 @@ internal fun buildKaraokeSyllableTimings(
     var searchFrom = 0
     return line.syllables.mapIndexedNotNull { index, syllable ->
         if (syllable.text.isEmpty()) return@mapIndexedNotNull null
-        val startChar = line.text.indexOf(syllable.text, searchFrom)
+        val needle = if (syllable.text.isBlank()) syllable.text else syllable.text.trim()
+        val startChar = line.text.indexOf(needle, searchFrom)
         if (startChar < 0) return@mapIndexedNotNull null
-        val endChar = startChar + syllable.text.length
+        val endChar = startChar + needle.length
         searchFrom = endChar
         val start = max(line.time, syllable.time)
         KaraokeSyllableTiming(
@@ -80,8 +62,11 @@ internal data class AppleGlyphTiming(
     val toneDurationMs: Float,
     val toneCharacterIndex: Int,
     val toneCharacterCount: Int,
+    val emphasized: Boolean = false,
+    val lastWord: Boolean = false,
+    val background: Boolean = false,
 ) {
-    val isLongTone: Boolean get() = toneDurationMs >= AppleLyricMotion.LongToneThresholdMs
+    val isLongTone: Boolean get() = emphasized
 }
 
 internal data class AppleGlyphVisual(
@@ -91,6 +76,14 @@ internal data class AppleGlyphVisual(
     val glow: Float,
     val shakeX: Float,
     val shakeY: Float,
+)
+
+private data class AppleWordSlice(
+    val startChar: Int,
+    val endChar: Int,
+    val startMs: Float,
+    val endMs: Float,
+    val text: String,
 )
 
 internal fun appleCharacterRanges(text: String): List<IntRange> {
@@ -106,164 +99,272 @@ internal fun appleCharacterRanges(text: String): List<IntRange> {
     }
 }
 
-internal fun buildAppleGlyphTimings(line: LrcLine, lineEndTime: Float): List<AppleGlyphTiming> {
+internal fun buildAppleGlyphTimings(
+    line: LrcLine,
+    lineEndTime: Float,
+    background: Boolean = false,
+): List<AppleGlyphTiming> {
     val characters = appleCharacterRanges(line.text)
-    val result = buildList {
-        buildKaraokeSyllableTimings(line, lineEndTime).forEach { syllable ->
-            val ranges = characters.filter { it.first >= syllable.startChar && it.first < syllable.endChar }
-            val durationMs = (syllable.endSeconds - syllable.startSeconds) * 1000f
-            ranges.forEachIndexed { index, range ->
-                add(AppleGlyphTiming(
-                    startChar = range.first,
-                    endChar = range.last + 1,
-                    startMs = syllable.startSeconds * 1000f + durationMs * index / ranges.size,
-                    endMs = syllable.startSeconds * 1000f + durationMs * (index + 1) / ranges.size,
-                    toneStartMs = syllable.startSeconds * 1000f,
-                    toneDurationMs = durationMs,
-                    toneCharacterIndex = index,
-                    toneCharacterCount = ranges.size,
-                ))
+    val syllables = buildKaraokeSyllableTimings(line, lineEndTime)
+    if (syllables.isEmpty()) return emptyList()
+
+    val wordSlices = buildList {
+        syllables.forEach { syllable ->
+            val ranges = characters.filter {
+                it.first >= syllable.startChar && it.first < syllable.endChar
             }
-        }
-    }.toMutableList()
-    // 拉丁单词共享长音呼吸，揭示与上浮仍按各字符时间，避免把一个单词整体放大。
-    val words = BreakIterator.getWordInstance(Locale.ROOT).apply { setText(line.text) }
-    var wordStart = words.first()
-    var wordEnd = words.next()
-    while (wordEnd != BreakIterator.DONE) {
-        val indexes = result.indices.filter { result[it].startChar in wordStart until wordEnd }
-        if (indexes.size > 1 && indexes.all { index ->
-                val char = line.text[result[index].startChar]
-                char in 'a'..'z' || char in 'A'..'Z'
-            }) {
-            val startMs = indexes.minOf { result[it].startMs }
-            val endMs = indexes.maxOf { result[it].endMs }
-            indexes.forEachIndexed { index, resultIndex ->
-                result[resultIndex] = result[resultIndex].copy(
-                    toneStartMs = startMs,
-                    toneDurationMs = endMs - startMs,
-                    toneCharacterIndex = index,
-                    toneCharacterCount = indexes.size,
+            if (ranges.isEmpty()) return@forEach
+            val durationMs = (syllable.endSeconds - syllable.startSeconds) * 1000f
+            val startMs = syllable.startSeconds * 1000f
+            val totalLength = ranges.sumOf { it.last - it.first + 1 }.coerceAtLeast(1)
+            val syllableText = line.text.substring(syllable.startChar, syllable.endChar)
+            val allCjk = syllableText.isNotBlank() &&
+                syllableText.codePoints().allMatch(::isAmllCjkCodePoint)
+
+            if (allCjk && ranges.size > 1) {
+                var consumed = 0
+                ranges.forEach { range ->
+                    val glyphLength = range.last - range.first + 1
+                    val sliceStart = startMs + durationMs * consumed / totalLength
+                    consumed += glyphLength
+                    val sliceEnd = startMs + durationMs * consumed / totalLength
+                    add(
+                        AppleWordSlice(
+                            startChar = range.first,
+                            endChar = range.last + 1,
+                            startMs = sliceStart,
+                            endMs = sliceEnd,
+                            text = line.text.substring(range),
+                        ),
+                    )
+                }
+                return@forEach
+            }
+
+            val runs = mutableListOf<MutableList<IntRange>>()
+            var currentRun = mutableListOf<IntRange>()
+            ranges.forEach { range ->
+                if (line.text.substring(range).isBlank()) {
+                    if (currentRun.isNotEmpty()) {
+                        runs += currentRun
+                        currentRun = mutableListOf()
+                    }
+                } else {
+                    currentRun += range
+                }
+            }
+            if (currentRun.isNotEmpty()) runs += currentRun
+
+            runs.forEach { run ->
+                val runStartChar = run.first().first
+                val runEndChar = run.last().last + 1
+                val unitsBefore = ranges
+                    .filter { it.last < runStartChar }
+                    .sumOf { it.last - it.first + 1 }
+                val runUnits = run.sumOf { it.last - it.first + 1 }
+                val sliceStart = startMs + durationMs * unitsBefore / totalLength
+                val sliceEnd = startMs + durationMs * (unitsBefore + runUnits) / totalLength
+                add(
+                    AppleWordSlice(
+                        startChar = runStartChar,
+                        endChar = runEndChar,
+                        startMs = sliceStart,
+                        endMs = sliceEnd,
+                        text = line.text.substring(runStartChar, runEndChar),
+                    ),
                 )
             }
         }
-        wordStart = wordEnd
-        wordEnd = words.next()
+    }.let { slices ->
+        // 相邻且没有空格的拉丁音节视为同一个单词，与 AMLL chunkAndSplitLyricWords 一致。
+        val merged = mutableListOf<AppleWordSlice>()
+        slices.forEach { slice ->
+            val previous = merged.lastOrNull()
+            val gap = previous?.let { line.text.substring(it.endChar, slice.startChar) }.orEmpty()
+            val sameLatinWord = previous != null &&
+                gap.isBlank() &&
+                previous.text.codePoints().allMatch(::isLatinCodePoint) &&
+                slice.text.codePoints().allMatch(::isLatinCodePoint)
+            if (sameLatinWord) {
+                merged[merged.lastIndex] = previous.copy(
+                    endChar = slice.endChar,
+                    endMs = max(previous.endMs, slice.endMs),
+                    text = previous.text + slice.text,
+                )
+            } else {
+                merged += slice
+            }
+        }
+        merged
+    }
+
+    val lastNonBlank = wordSlices.indexOfLast { it.text.isNotBlank() }
+    val result = mutableListOf<AppleGlyphTiming>()
+    wordSlices.forEachIndexed { wordIndex, word ->
+        val ranges = characters.filter {
+            it.first >= word.startChar && it.first < word.endChar &&
+                !line.text.substring(it).isBlank()
+        }
+        val totalLength = ranges.sumOf { it.last - it.first + 1 }.coerceAtLeast(1)
+        val durationMs = max(1f, word.endMs - word.startMs)
+        val emphasized = shouldEmphasizeAmllWord(
+            text = word.text,
+            durationMs = durationMs,
+        )
+        var consumed = 0
+        ranges.forEachIndexed { index, range ->
+            val glyphLength = range.last - range.first + 1
+            val startMs = word.startMs + durationMs * consumed / totalLength
+            consumed += glyphLength
+            val endMs = word.startMs + durationMs * consumed / totalLength
+            result += AppleGlyphTiming(
+                startChar = range.first,
+                endChar = range.last + 1,
+                startMs = startMs,
+                endMs = max(startMs + 0.001f, endMs),
+                toneStartMs = word.startMs,
+                toneDurationMs = durationMs,
+                toneCharacterIndex = index,
+                toneCharacterCount = ranges.size.coerceAtLeast(1),
+                emphasized = emphasized,
+                lastWord = wordIndex == lastNonBlank,
+                background = background,
+            )
+        }
     }
     return result
+}
+
+internal fun shouldEmphasizeAmllWord(text: String, durationMs: Float): Boolean {
+    if (durationMs < 1000f) return false
+    val trimmed = text.trim()
+    if (trimmed.isEmpty()) return false
+    return if (trimmed.codePoints().allMatch(::isAmllCjkCodePoint)) {
+        true
+    } else {
+        trimmed.length in 2..7
+    }
 }
 
 internal fun appleGlyphVisual(timing: AppleGlyphTiming, nowMs: Float): AppleGlyphVisual {
     val duration = (timing.endMs - timing.startMs).coerceAtLeast(1f)
     val raw = ((nowMs - timing.startMs) / duration).coerceIn(0f, 1f)
-    val reveal = if (!timing.isLongTone || duration <= 460f) {
-        lyricSmootherStep(raw)
+    val reveal = lyricSmootherStep(raw)
+    val wordElapsed = (nowMs - timing.toneStartMs).coerceAtLeast(0f)
+    val wordDuration = max(1000f, timing.toneDurationMs)
+    val floatHeight = if (timing.background) {
+        AppleLyricMotion.BackgroundWordFloatEm
     } else {
-        val attack = lyricSmootherStep((nowMs - timing.startMs) / 300f)
-        val release = lyricSmootherStep((nowMs - timing.endMs + 160f) / 160f)
-        (0.82f * attack + 0.08f * raw + 0.10f * release).coerceIn(0f, 1f)
+        AppleLyricMotion.WordFloatEm
     }
-    val lift = lyricSmootherStep((nowMs - timing.startMs) / (duration + AppleLyricMotion.LiftContinuationMs))
-    val envelope = if (timing.isLongTone) appleLongToneEnvelope(
-        nowMs, timing.toneStartMs, timing.toneDurationMs,
-        timing.toneCharacterIndex, timing.toneCharacterCount,
-    ) else 0f
-    val emphasis = lyricSmootherStep((timing.toneDurationMs - AppleLyricMotion.LongToneThresholdMs) /
-        (2800f - AppleLyricMotion.LongToneThresholdMs))
-    val expansion = if (timing.isLongTone) 0.7f + 0.3f * emphasis else 0f
-    val glow = if (timing.isLongTone) envelope * (0.32f + 0.38f * emphasis) / AppleLyricMotion.LongToneGlowPeak else 0f
-    val shake = if (raw > 0f && raw < 1f) envelope * expansion else 0f
-    val phase = (nowMs - timing.toneStartMs).coerceAtLeast(0f)
+
+    if (!timing.emphasized) {
+        val floatProgress = easeOutCubic((wordElapsed / wordDuration).coerceIn(0f, 1f))
+        return AppleGlyphVisual(
+            reveal = reveal,
+            lift = floatProgress,
+            scale = 1f,
+            glow = 0f,
+            shakeX = 0f,
+            shakeY = -floatProgress * floatHeight,
+        )
+    }
+
+    var du = wordDuration
+    var amount = du / 2000f
+    amount = if (amount > 1f) sqrt(amount) else amount * amount * amount
+    var glowLevel = du / 3000f
+    glowLevel = if (glowLevel > 1f) sqrt(glowLevel) else glowLevel * glowLevel * glowLevel
+    amount *= 0.6f
+    glowLevel *= 0.5f
+    if (timing.lastWord) {
+        amount *= 1.6f
+        glowLevel *= 1.5f
+        du *= 1.2f
+    }
+    amount = min(1.2f, amount)
+    glowLevel = min(0.8f, glowLevel)
+
+    val charDelay = du / 2.5f * timing.toneCharacterIndex /
+        timing.toneCharacterCount.coerceAtLeast(1)
+    val emphasisProgress = ((wordElapsed - charDelay) / du).coerceIn(0f, 1f)
+    val emphasis = emphasizeEasing(emphasisProgress)
+    val floatProgress = (wordElapsed / (du * 1.4f)).coerceIn(0f, 1f)
+    val floatCurve = sin(floatProgress * kotlin.math.PI.toFloat()) + floatProgress
+    val offsetX = -emphasis * 0.03f * amount *
+        (timing.toneCharacterCount * 0.5f - timing.toneCharacterIndex)
+    val offsetY = -emphasis * 0.025f * amount - floatCurve * floatHeight
     return AppleGlyphVisual(
         reveal = reveal,
-        lift = lift,
-        scale = 1f + (AppleLyricMotion.LongToneMaxScale - 1f) * envelope * expansion,
-        glow = glow,
-        shakeX = sin(phase * 0.016f + timing.toneCharacterIndex * 1.73f) * shake,
-        shakeY = sin(phase * 0.021f + timing.toneCharacterIndex * 0.91f) * shake * 0.42f,
+        lift = floatCurve.coerceIn(0f, 1.5f),
+        scale = 1f + emphasis * 0.1f * amount,
+        glow = emphasis * glowLevel,
+        shakeX = offsetX,
+        shakeY = offsetY,
     )
 }
 
-internal fun appleLongToneEnvelope(
-    playbackTimeMs: Float,
-    groupStartMs: Float,
-    durationMs: Float,
-    characterIndex: Int,
-    characterCount: Int,
+private fun easeOutCubic(value: Float): Float {
+    val inverted = 1f - value.coerceIn(0f, 1f)
+    return 1f - inverted * inverted * inverted
+}
+
+internal fun emphasizeEasing(progress: Float): Float {
+    val x = progress.coerceIn(0f, 1f)
+    return if (x < 0.5f) {
+        cubicBezierEasing(x / 0.5f, 0.2f, 0.4f, 0.58f, 1f)
+    } else {
+        1f - cubicBezierEasing((x - 0.5f) / 0.5f, 0.3f, 0f, 0.58f, 1f)
+    }
+}
+
+internal fun cubicBezierEasing(
+    x: Float,
+    x1: Float,
+    y1: Float,
+    x2: Float,
+    y2: Float,
 ): Float {
-    val stagger = if (characterCount > 1) durationMs * 0.55f * characterIndex / (characterCount - 1) else 0f
-    val progress = ((playbackTimeMs - groupStartMs - stagger) / max(durationMs, 1000f)).coerceIn(0f, 1f)
-    return if (progress <= 0.5f) lyricSmootherStep(progress / 0.5f)
-    else 1f - lyricSmootherStep((progress - 0.5f) / 0.5f)
-}
-
-internal data class AppleCascadeTiming(val delayMs: Float, val durationMs: Float)
-
-internal fun appleCascadeTimings(maximumOrder: Int, durationMs: Float): List<AppleCascadeTiming> =
-    (0..maximumOrder.coerceAtLeast(0)).map { order ->
-        if (order == 0) AppleCascadeTiming(0f, durationMs) else {
-            val delay = AppleLyricMotion.CascadeFollowingDelayMs + order * AppleLyricMotion.CascadeDelayMs +
-                order * (order - 1) / 2f * AppleLyricMotion.CascadeDelayIncreaseMs
-            AppleCascadeTiming(delay, max(durationMs * AppleLyricMotion.CascadeCatchUpRatio - delay, min(180f, durationMs * 0.5f)))
-        }
+    val target = x.coerceIn(0f, 1f)
+    if (target <= 0f) return 0f
+    if (target >= 1f) return 1f
+    var low = 0f
+    var high = 1f
+    repeat(24) {
+        val mid = (low + high) * 0.5f
+        val sample = sampleBezier(mid, x1, x2)
+        if (sample < target) low = mid else high = mid
     }
-
-internal fun appleCascadeBounce(order: Int, maximumOrder: Int): Float {
-    val normalized = (order.coerceIn(0, maximumOrder) + 1f) / (maximumOrder + 1f)
-    return AppleLyricMotion.CascadeBounce * (1f - (1f - normalized) * AppleLyricMotion.CascadeBounceGradient)
+    return sampleBezier((low + high) * 0.5f, y1, y2)
 }
 
-internal fun appleDistanceOpacity(distance: Float, focus: Float): Float {
-    val base = when {
-        distance <= 1f -> 1f - distance * 0.44f
-        distance <= 2f -> 0.56f - (distance - 1f) * 0.22f
-        else -> max(0.12f, 0.34f - (distance - 2f) * 0.07f)
+private fun sampleBezier(t: Float, p1: Float, p2: Float): Float {
+    val inverse = 1f - t
+    return 3f * inverse * inverse * t * p1 + 3f * inverse * t * t * p2 + t * t * t
+}
+
+internal fun isAmllCjkCodePoint(codePoint: Int): Boolean =
+    codePoint in 0x1100..0x11FF ||
+        codePoint in 0x2000..0x33FF ||
+        codePoint in 0x3400..0x4DBF ||
+        codePoint in 0x4E00..0x9FFF ||
+        codePoint in 0xF900..0xFAFF ||
+        codePoint in 0xFE30..0xFE4F ||
+        codePoint in 0xFF00..0xFFEF ||
+        codePoint in 0x20000..0x3FFFF
+
+private fun isLatinCodePoint(codePoint: Int): Boolean =
+    Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.LATIN
+
+internal fun isAmllRtlText(text: String): Boolean =
+    text.codePoints().anyMatch { codePoint ->
+        codePoint in 0x0590..0x05FF ||
+            codePoint in 0x0600..0x06FF ||
+            codePoint in 0x0750..0x077F ||
+            codePoint in 0x08A0..0x08FF ||
+            codePoint in 0xFB50..0xFDFF ||
+            codePoint in 0xFE70..0xFEFF
     }
-    return (base + (1f - base) * focus) * (0.52f + 0.48f * focus)
-}
-
-internal fun appleDistanceBlurRadius(distance: Float, focus: Float): Float =
-    min(max(distance - 1.35f, 0f) * 3.1f, 10f) * AppleLyricMotion.BlurIntensity *
-        AppleLyricMotion.DistanceBlurScale * (1f - focus)
-
-internal fun appleLineEndTime(lines: List<LrcLine>, index: Int): Float {
-    val line = lines[index]
-    return line.endTime ?: line.syllables.maxOfOrNull { it.endTime ?: it.time }
-        ?.takeIf { it > line.time }
-        ?: lines.getOrNull(index + 1)?.time
-        ?: (line.time + 4f)
-}
-
-internal fun appleDisplayLyrics(lines: List<LrcLine>): List<LrcLine> = buildList {
-    lines.forEachIndexed { index, line ->
-        val previous = lines.getOrNull(index - 1)
-        val previousEnd = previous?.let {
-            it.endTime ?: it.syllables.maxOfOrNull { syllable -> syllable.endTime ?: syllable.time }
-                ?.takeIf { end -> end > it.time }
-        } ?: if (index == 0) 0f else line.time
-        val countdownEnd = line.time - 0.25f
-        if (countdownEnd - previousEnd >= 4f && previous?.text?.isBlank() != true) {
-            add(LrcLine(previousEnd, "", endTime = countdownEnd))
-        }
-        add(line)
-    }
-}
-
-internal fun appleActiveLineIndexes(lines: List<LrcLine>, positionSeconds: Float): Set<Int> {
-    val latest = lines.indexOfLast { (it.syllables.minOfOrNull { word -> word.time } ?: it.time) <= positionSeconds }
-    if (latest < 0) return emptySet()
-    if (lines[latest].text.isBlank()) return setOf(latest)
-    return buildSet {
-        for (index in 0..latest) {
-            val line = lines[index]
-            if (line.text.isNotBlank() && line.syllables.isNotEmpty() &&
-                appleLineEndTime(lines, index) > positionSeconds
-            ) add(index)
-        }
-        // 普通 LRC 没有逐字结束事件，保持最后一句聚焦直到下一句接管。
-        if (isEmpty()) add(latest)
-    }
-}
 
 internal fun lyricSmootherStep(value: Float): Float {
     val p = value.coerceIn(0f, 1f)
@@ -274,28 +375,5 @@ internal object AppleLyricsSmoothStepEasing : Easing {
     override fun transform(fraction: Float): Float {
         val p = fraction.coerceIn(0f, 1f)
         return p * p * (3f - 2f * p)
-    }
-}
-
-internal class AppleLyricsSpringEasing(private val bounce: Float) : Easing {
-    override fun transform(fraction: Float): Float {
-        val t = fraction.coerceIn(0f, 1f)
-        if (bounce <= 0.0001f) return AppleLyricsSmoothStepEasing.transform(t)
-        val damping = (1f - bounce.coerceIn(0f, 0.95f) * 0.72f).coerceIn(0.18f, 0.999f)
-        val omega = 9.5f
-        val damped = omega * sqrt(max(1f - damping * damping, 0.0001f))
-        val envelope = exp((-damping * omega * t).toDouble()).toFloat()
-        val raw = 1f - envelope * (
-            kotlin.math.cos((damped * t).toDouble()).toFloat() +
-                (damping / sqrt(max(1f - damping * damping, 0.0001f))) *
-                sin((damped * t).toDouble()).toFloat()
-            )
-        val endEnvelope = exp((-damping * omega).toDouble()).toFloat()
-        val endRaw = 1f - endEnvelope * (
-            kotlin.math.cos(damped.toDouble()).toFloat() +
-                (damping / sqrt(max(1f - damping * damping, 0.0001f))) *
-                sin(damped.toDouble()).toFloat()
-            )
-        return if (abs(endRaw) > 0.0001f) raw / endRaw else raw
     }
 }

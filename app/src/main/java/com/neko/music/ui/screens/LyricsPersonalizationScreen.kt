@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -65,12 +66,14 @@ import com.neko.music.R
 import com.neko.music.config.AppConfig
 import com.neko.music.data.manager.AppBackgroundKind
 import com.neko.music.ui.components.AppPageBackgroundImage
+import com.neko.music.ui.components.AmllObsceneMaskMode
 import com.neko.music.ui.components.LiquidGlassSwitch
 import com.neko.music.ui.components.LyricStylePreferences
 import com.neko.music.ui.components.LyricStyleSettings
 import com.neko.music.ui.components.LocalLiquidLayerBackdrop
 import com.neko.music.ui.components.NekoAdaptivePageContent
 import com.neko.music.ui.components.PlaylistPageDarkTintOverlay
+import com.neko.music.ui.components.rememberLyricFontSet
 import com.neko.music.ui.components.rememberLiquidPageBackdrop
 import com.neko.music.ui.theme.LightRose
 import com.neko.music.ui.theme.MintGreen
@@ -80,6 +83,7 @@ import com.neko.music.ui.theme.SakuraPink
 import com.neko.music.ui.theme.SkyBlue
 import com.neko.music.ui.theme.StarYellow
 import com.neko.music.ui.theme.defaultLyricHighlightColor
+import com.neko.music.ui.theme.defaultLyricTextColor
 import com.neko.music.ui.theme.lyricColorFromArgb
 import com.neko.music.ui.theme.resolveAppDarkTheme
 import android.graphics.Color as AndroidColor
@@ -249,6 +253,17 @@ fun LyricsPersonalizationScreen(
                             },
                         )
                         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
+                        LyricSliderSetting(
+                            title = stringResource(R.string.lyrics_style_align_position),
+                            valueText = "${(style.alignPosition * 100).roundToInt()}%",
+                            value = style.alignPosition,
+                            valueRange = LyricStylePreferences.ALIGN_POSITION_MIN..LyricStylePreferences.ALIGN_POSITION_MAX,
+                            isDarkChrome = isDarkChrome,
+                            onValueChange = { value ->
+                                updateStyle { it.copy(alignPosition = value) }
+                            },
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
                         LyricSwitchSetting(
                             title = stringResource(R.string.lyrics_style_scale_current),
                             subtitle = stringResource(R.string.lyrics_style_scale_current_subtitle),
@@ -288,6 +303,26 @@ fun LyricsPersonalizationScreen(
                                 updateStyle { it.copy(showRomanization = checked) }
                             },
                         )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
+                        LyricSwitchSetting(
+                            title = stringResource(R.string.lyrics_style_background_below),
+                            subtitle = stringResource(R.string.lyrics_style_background_below_subtitle),
+                            checked = style.backgroundAlwaysBelow,
+                            isDarkChrome = isDarkChrome,
+                            onCheckedChange = { checked ->
+                                updateStyle { it.copy(backgroundAlwaysBelow = checked) }
+                            },
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
+                        LyricSwitchSetting(
+                            title = stringResource(R.string.lyrics_style_hide_passed),
+                            subtitle = stringResource(R.string.lyrics_style_hide_passed_subtitle),
+                            checked = style.hidePassedLines,
+                            isDarkChrome = isDarkChrome,
+                            onCheckedChange = { checked ->
+                                updateStyle { it.copy(hidePassedLines = checked) }
+                            },
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -316,6 +351,27 @@ fun LyricsPersonalizationScreen(
                             },
                         )
                         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
+                        LyricSliderSetting(
+                            title = stringResource(R.string.lyrics_style_word_fade_width),
+                            valueText = "${(style.wordFadeWidth * 100).roundToInt()}%",
+                            value = style.wordFadeWidth,
+                            valueRange = LyricStylePreferences.WORD_FADE_WIDTH_MIN..LyricStylePreferences.WORD_FADE_WIDTH_MAX,
+                            isDarkChrome = isDarkChrome,
+                            onValueChange = { value ->
+                                updateStyle { it.copy(wordFadeWidth = value) }
+                            },
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
+                        LyricMaskSetting(
+                            title = stringResource(R.string.lyrics_style_obscene_mask),
+                            subtitle = stringResource(R.string.lyrics_style_obscene_mask_subtitle),
+                            selected = style.obsceneMaskMode,
+                            isDarkChrome = isDarkChrome,
+                            onSelect = { mode ->
+                                updateStyle { it.copy(obsceneMaskMode = mode) }
+                            },
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
                         LyricSwitchSetting(
                             title = stringResource(R.string.lyrics_style_smooth_scroll),
                             subtitle = stringResource(R.string.lyrics_style_smooth_scroll_subtitle),
@@ -323,6 +379,40 @@ fun LyricsPersonalizationScreen(
                             isDarkChrome = isDarkChrome,
                             onCheckedChange = { checked ->
                                 updateStyle { it.copy(smoothScrollEnabled = checked) }
+                            },
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
+                        LyricSliderSetting(
+                            title = stringResource(R.string.lyrics_style_spring_strength),
+                            valueText = "${(style.springStrength * 100).roundToInt()}%",
+                            value = style.springStrength,
+                            valueRange = LyricStylePreferences.SPRING_SCALE_MIN..
+                                LyricStylePreferences.SPRING_SCALE_MAX,
+                            isDarkChrome = isDarkChrome,
+                            onValueChange = { value ->
+                                updateStyle { it.copy(springStrength = value) }
+                            },
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
+                        LyricSliderSetting(
+                            title = stringResource(R.string.lyrics_style_spring_damping),
+                            valueText = "${(style.springDamping * 100).roundToInt()}%",
+                            value = style.springDamping,
+                            valueRange = LyricStylePreferences.SPRING_SCALE_MIN..
+                                LyricStylePreferences.SPRING_SCALE_MAX,
+                            isDarkChrome = isDarkChrome,
+                            onValueChange = { value ->
+                                updateStyle { it.copy(springDamping = value) }
+                            },
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
+                        LyricSwitchSetting(
+                            title = stringResource(R.string.lyrics_style_distance_blur),
+                            subtitle = stringResource(R.string.lyrics_style_distance_blur_subtitle),
+                            checked = style.distanceBlurEnabled,
+                            isDarkChrome = isDarkChrome,
+                            onCheckedChange = { checked ->
+                                updateStyle { it.copy(distanceBlurEnabled = checked) }
                             },
                         )
                         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
@@ -345,6 +435,23 @@ fun LyricsPersonalizationScreen(
                             isDarkChrome = isDarkChrome,
                             onValueChange = { value ->
                                 updateStyle { it.copy(inactiveAlpha = value) }
+                            },
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    SettingSection(
+                        title = stringResource(R.string.lyrics_style_background_section),
+                        useDarkAppearance = isDarkChrome,
+                    ) {
+                        LyricSwitchSetting(
+                            title = stringResource(R.string.lyrics_style_background_enabled),
+                            subtitle = stringResource(R.string.lyrics_style_background_enabled_subtitle),
+                            checked = style.staticLyricBackgroundEnabled,
+                            isDarkChrome = isDarkChrome,
+                            onCheckedChange = { checked ->
+                                updateStyle { it.copy(staticLyricBackgroundEnabled = checked) }
                             },
                         )
                     }
@@ -560,7 +667,8 @@ private fun LyricStylePreview(
     highlightColor: Color,
     isDarkChrome: Boolean,
 ) {
-    val baseColor = if (isDarkChrome) Color.White else Color(0xFF111114)
+    val lyricFonts = rememberLyricFontSet()
+    val baseColor = defaultLyricTextColor(isDarkChrome)
     val inactiveColor = baseColor.copy(alpha = style.inactiveAlpha)
     val previewFontSize = style.fontSizeSp.coerceIn(18f, 24f).sp
     val previewLineHeight = (previewFontSize.value * 1.22f).sp
@@ -579,7 +687,8 @@ private fun LyricStylePreview(
             text = stringResource(R.string.lyrics_style_preview_previous),
             fontSize = (previewFontSize.value * 0.76f).sp,
             lineHeight = (previewLineHeight.value * 0.76f).sp,
-            fontWeight = FontWeight.Bold,
+            fontFamily = lyricFonts.boldFamily,
+            fontWeight = FontWeight.Normal,
             color = inactiveColor,
             textAlign = if (style.centerText) TextAlign.Center else TextAlign.Start,
             modifier = Modifier
@@ -594,7 +703,8 @@ private fun LyricStylePreview(
             text = stringResource(R.string.lyrics_style_preview_current),
             fontSize = previewFontSize,
             lineHeight = previewLineHeight,
-            fontWeight = FontWeight.Bold,
+            fontFamily = lyricFonts.boldFamily,
+            fontWeight = FontWeight.Normal,
             color = highlightColor.copy(alpha = style.activeAlpha),
             textAlign = if (style.centerText) TextAlign.Center else TextAlign.Start,
             modifier = Modifier.fillMaxWidth(),
@@ -609,23 +719,35 @@ private fun LyricStylePreview(
                 androidx.compose.ui.text.TextStyle.Default
             },
         )
-        if (style.showRomanization) {
-            Text(
-                text = stringResource(R.string.lyrics_style_preview_romanization),
-                fontSize = (previewFontSize.value * 0.61f).sp,
-                lineHeight = (previewLineHeight.value * 0.61f).sp,
-                fontWeight = FontWeight.Bold,
-                color = baseColor.copy(alpha = 0.76f),
-                textAlign = if (style.centerText) TextAlign.Center else TextAlign.Start,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        Text(
+            text = stringResource(R.string.lyrics_style_preview_harmony),
+            fontSize = (previewFontSize.value * 0.7f).sp,
+            lineHeight = (previewLineHeight.value * 0.7f).sp,
+            fontFamily = lyricFonts.semiboldFamily,
+            fontWeight = FontWeight.Normal,
+            color = baseColor.copy(alpha = 0.68f),
+            textAlign = if (style.centerText) TextAlign.Center else TextAlign.Start,
+            modifier = Modifier.fillMaxWidth(),
+        )
         if (style.showTranslation) {
             Text(
                 text = stringResource(R.string.lyrics_style_preview_translation),
                 fontSize = (previewFontSize.value * 0.61f).sp,
                 lineHeight = (previewLineHeight.value * 0.61f).sp,
-                fontWeight = FontWeight.Bold,
+                fontFamily = lyricFonts.regularFamily,
+                fontWeight = FontWeight.Normal,
+                color = baseColor.copy(alpha = 0.76f),
+                textAlign = if (style.centerText) TextAlign.Center else TextAlign.Start,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (style.showRomanization) {
+            Text(
+                text = stringResource(R.string.lyrics_style_preview_romanization),
+                fontSize = (previewFontSize.value * 0.61f).sp,
+                lineHeight = (previewLineHeight.value * 0.61f).sp,
+                fontFamily = lyricFonts.regularFamily,
+                fontWeight = FontWeight.Normal,
                 color = baseColor.copy(alpha = 0.76f),
                 textAlign = if (style.centerText) TextAlign.Center else TextAlign.Start,
                 modifier = Modifier.fillMaxWidth(),
@@ -719,6 +841,76 @@ private fun LyricSwitchSetting(
             onCheckedChange = onCheckedChange,
             isDarkChrome = isDarkChrome,
         )
+    }
+}
+
+@Composable
+private fun LyricMaskSetting(
+    title: String,
+    subtitle: String,
+    selected: AmllObsceneMaskMode,
+    isDarkChrome: Boolean,
+    onSelect: (AmllObsceneMaskMode) -> Unit,
+) {
+    val options = listOf(
+        AmllObsceneMaskMode.Disabled to stringResource(R.string.lyrics_style_obscene_mask_off),
+        AmllObsceneMaskMode.Partial to stringResource(R.string.lyrics_style_obscene_mask_partial),
+        AmllObsceneMaskMode.Full to stringResource(R.string.lyrics_style_obscene_mask_full),
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = title,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            color = if (isDarkChrome) Color(0xFFF0F0F5) else MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = subtitle,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+            color = if (isDarkChrome) Color(0xFFB8B8D1) else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { (mode, label) ->
+                val isSelected = selected == mode
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (isSelected) {
+                                if (isDarkChrome) Color.White.copy(alpha = 0.16f) else Color(0x1A000000)
+                            } else {
+                                if (isDarkChrome) Color.White.copy(alpha = 0.06f) else Color(0x0D000000)
+                            }
+                        )
+                        .clickable { onSelect(mode) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 13.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isDarkChrome) {
+                            if (isSelected) Color.White else Color(0xFFB8B8D1)
+                        } else {
+                            if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
     }
 }
 
