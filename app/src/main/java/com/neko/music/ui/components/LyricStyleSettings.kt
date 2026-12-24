@@ -64,7 +64,7 @@ object LyricStylePreferences {
     const val DEFAULT_DISTANCE_BLUR = true
     const val DEFAULT_SPRING_STRENGTH = 1f
     const val DEFAULT_SPRING_DAMPING = 1f
-    const val DEFAULT_STATIC_LYRIC_BACKGROUND = true
+    const val DEFAULT_STATIC_LYRIC_BACKGROUND = false
 
     val keys: Set<String> = setOf(
         AppConfig.PrefConfig.KEY_LYRIC_HIGHLIGHT_COLOR,
