@@ -149,7 +149,7 @@ private fun ensureCacheDirs() {
         if (!isCacheEnabled()) return null
         val fileName = "lyrics_$musicId.lrc"
         val file = File(lyricsDir, fileName)
-        return if (file.exists()) file else null
+        return if (file.exists() && file.length() > 0L) file else null
     }
 
     fun getCachedRichLyricsFile(musicId: Int): File? {
@@ -247,6 +247,9 @@ private fun ensureCacheDirs() {
         if (!isCacheEnabled()) {
             return@withContext Result.failure(Exception("缓存未启用"))
         }
+        if (content.isBlank()) {
+            return@withContext Result.failure(IllegalArgumentException("歌词内容为空"))
+        }
 
         try {
             // 确保缓存目录存在
@@ -278,6 +281,9 @@ private fun ensureCacheDirs() {
         if (!isCacheEnabled()) {
             return@withContext Result.failure(Exception("缓存未启用"))
         }
+        if (content.isBlank()) {
+            return@withContext Result.failure(IllegalArgumentException("字级歌词内容为空"))
+        }
         try {
             ensureCacheDirs()
             val file = File(lyricsDir, "lyrics_$musicId.neko.json")
@@ -302,7 +308,7 @@ private fun ensureCacheDirs() {
         if (!isCacheEnabled()) return null
         val file = getCachedLyricsFile(musicId) ?: return null
         return try {
-            file.readText(Charsets.UTF_8)
+            file.readText(Charsets.UTF_8).takeIf { it.isNotBlank() }
         } catch (e: Exception) {
             Log.e(TAG, "读取缓存歌词失败: $musicId", e)
             null
@@ -313,7 +319,7 @@ private fun ensureCacheDirs() {
         if (!isCacheEnabled()) return null
         val file = getCachedRichLyricsFile(musicId) ?: return null
         return try {
-            file.readText(Charsets.UTF_8)
+            file.readText(Charsets.UTF_8).takeIf { it.isNotBlank() }
         } catch (e: Exception) {
             Log.e(TAG, "读取缓存字级歌词失败: $musicId", e)
             null

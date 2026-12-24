@@ -394,14 +394,19 @@ class MusicPlayerManager private constructor(context: Context) {
             delay(1_000)
             while (isActive && _currentMusicId.value == musicId) {
                 val api = com.neko.music.data.api.MusicApi(appContext)
-                val result = try {
-                    api.getMusicInfo(musicId)
+                val blocked = try {
+                    when (api.checkMusicPlayable(musicId)) {
+                        com.neko.music.data.api.PlayabilityProbeResult.PLAYABLE -> false
+                        com.neko.music.data.api.PlayabilityProbeResult.BLOCKED -> true
+                        com.neko.music.data.api.PlayabilityProbeResult.UNSUPPORTED ->
+                            api.getMusicInfo(musicId).getOrNull()?.let { !it.playable } ?: false
+                        com.neko.music.data.api.PlayabilityProbeResult.UNKNOWN -> false
+                    }
                 } finally {
                     api.close()
                 }
                 if (_currentMusicId.value != musicId) return@launch
-                val music = result.getOrNull()
-                if (music != null && !music.playable) {
+                if (blocked) {
                     handleBlockedCurrentTrack(musicId)
                     return@launch
                 }
