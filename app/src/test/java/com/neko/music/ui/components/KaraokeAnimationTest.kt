@@ -3,8 +3,10 @@ package com.neko.music.ui.components
 import com.neko.music.ui.screens.LrcLine
 import com.neko.music.ui.screens.LrcSyllable
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class KaraokeAnimationTest {
     @Test
@@ -49,37 +51,42 @@ class KaraokeAnimationTest {
     }
 
     @Test
-    fun splitsMultiCharacterSyllablesIntoIndependentRevealClocks() {
+    fun splitsCjkWordIntoPerCharacterTimingsLikeAmll() {
         val line = LrcLine(1f, "你好", syllables = listOf(LrcSyllable(1f, "你好", 3f)))
 
         val timings = buildAppleGlyphTimings(line, 3f)
 
         assertEquals(2, timings.size)
         assertEquals(1000f, timings[0].startMs)
+        assertEquals(2000f, timings[0].endMs)
         assertEquals(2000f, timings[1].startMs)
+        assertEquals(3000f, timings[1].endMs)
         assertEquals(0f, appleGlyphVisual(timings[1], 1900f).reveal)
         assertEquals(1f, appleGlyphVisual(timings[0], 2100f).reveal)
     }
 
     @Test
-    fun longToneLateInLineUsesLocalCharacterIndex() {
+    fun longWordUsesLocalCharacterIndexForEmphasis() {
         val line = LrcLine(
             1f, "前面啊",
             syllables = listOf(LrcSyllable(1f, "前面", 2f), LrcSyllable(2f, "啊", 4f)),
         )
-
-        val tone = buildAppleGlyphTimings(line, 4f).last()
-        val peak = appleGlyphVisual(tone, 3000f)
+        val timings = buildAppleGlyphTimings(line, 4f)
+        val tone = timings.last()
 
         assertEquals(0, tone.toneCharacterIndex)
         assertEquals(1, tone.toneCharacterCount)
-        assertTrue(peak.scale > 1f)
-        assertTrue(peak.glow > 0f)
-        assertEquals(1f, appleGlyphVisual(tone, 4100f).scale)
+        assertTrue(tone.isLongTone)
+        assertTrue(tone.lastWord)
+        assertEquals(1f, appleGlyphVisual(tone, 1999f).scale)
+        val active = appleGlyphVisual(tone, 3000f)
+        assertTrue(active.scale > 1f)
+        assertTrue(active.glow > 0f)
+        assertEquals(1f, appleGlyphVisual(tone, 4500f).scale, 0.0001f)
     }
 
     @Test
-    fun ordinaryCharactersLiftWithoutDefaultBounceOrGlow() {
+    fun ordinaryWordFloatsWithoutDefaultBounceOrGlow() {
         val line = LrcLine(1f, "字", syllables = listOf(LrcSyllable(1f, "字", 1.5f)))
         val timing = buildAppleGlyphTimings(line, 1.5f).single()
 
@@ -89,11 +96,11 @@ class KaraokeAnimationTest {
         assertTrue(visual.reveal in 0f..1f)
         assertEquals(1f, visual.scale)
         assertEquals(0f, visual.glow)
-        assertEquals(1f, appleGlyphVisual(timing, 1900f).lift)
+        assertEquals(1f, appleGlyphVisual(timing, 2050f).lift)
     }
 
     @Test
-    fun latinWordSharesLongToneWhileRevealingEachCharacterSeparately() {
+    fun latinWordSharesEmphasisWhileRevealingEachCharacterSeparately() {
         val line = LrcLine(1f, "love", syllables = listOf(LrcSyllable(1f, "love", 3f)))
 
         val timings = buildAppleGlyphTimings(line, 3f)
@@ -116,68 +123,123 @@ class KaraokeAnimationTest {
     }
 
     @Test
-    fun interludesReserveSpaceOnlyForKnownLongGaps() {
+    fun backgroundWordsFloatTwiceAsFarAsMainWords() {
+        val line = LrcLine(0f, "a", syllables = listOf(LrcSyllable(0f, "a", 1f)))
+        val main = buildAppleGlyphTimings(line, 1f, background = false).single()
+        val background = buildAppleGlyphTimings(line, 1f, background = true).single()
+
+        assertEquals(
+            appleGlyphVisual(main, 1000f).shakeY * 2f,
+            appleGlyphVisual(background, 1000f).shakeY,
+            0.0001f,
+        )
+    }
+
+    @Test
+    fun emphasisThresholdMatchesWebAmll() {
+        assertTrue(shouldEmphasizeAmllWord("你", 1000f))
+        assertTrue(shouldEmphasizeAmllWord("love", 1000f))
+        assertFalse(shouldEmphasizeAmllWord("love", 999f))
+        assertFalse(shouldEmphasizeAmllWord("hello world", 2000f))
+        assertTrue(shouldEmphasizeAmllWord("a", 1000f).not())
+    }
+
+    @Test
+    fun interludesReserveSpaceOnlyForSevenSecondGaps() {
         val lines = listOf(
             LrcLine(5f, "第一句", endTime = 7f),
-            LrcLine(12f, "第二句"),
-            LrcLine(20f, "第三句"),
+            LrcLine(15f, "第二句", endTime = 17f),
+            LrcLine(27f, "第三句", endTime = 29f),
         )
 
         val document = processAmllLyrics(
             lines,
             options = AmllOptimizeOptions(tryAdvanceStartTime = false),
         )
-        val display = appleDisplayGroups(document.groups)
+        val interludes = amllInterludes(document.groups)
+        val display = amllDisplayRows(document.groups, interludes)
 
-        assertEquals(listOf(0f, 7f), display.filter { it.isInterlude }.map { it.startTime })
-        assertEquals(listOf(4.75f, 11.75f), display.filter { it.isInterlude }.map { it.endTime })
+        assertEquals(listOf(7f, 17f), display.filter { it.isInterlude }.map { it.startTime })
+        assertEquals(listOf(15f, 27f), display.filter { it.isInterlude }.map { it.endTime })
         assertEquals(
-            lines.map { it.time to it.text },
-            display.filterNot { it.isInterlude }.map { it.main.time to it.main.text },
+            listOf(0, 1),
+            display.filter { it.isInterlude }.map { it.interlude!!.anchorIndex },
+        )
+        assertEquals(
+            lines.map { it.text },
+            display.filterNot { it.isInterlude }.map { it.group!!.main.text },
         )
     }
 
     @Test
-    fun overlappingTimedLinesRemainActiveUntilTheirOwnEnd() {
-        val lines = listOf(
-            LrcLine(1f, "主唱", syllables = listOf(LrcSyllable(1f, "主唱", 4f))),
-            LrcLine(2f, "和声", syllables = listOf(LrcSyllable(2f, "和声", 3f))),
-            LrcLine(5f, "下一句"),
-        )
+    fun interludeDotsFollowWebLifecycle() {
+        val interlude = AmllInterlude(0f, 12f, 0)
+        val config = buildAmllInterludeMotionConfig(interlude, currentSeconds = 0f, forceReset = false)
 
-        val document = processAmllLyrics(
-            lines,
-            options = AmllOptimizeOptions(tryAdvanceStartTime = false),
-        )
-        val display = appleDisplayGroups(document.groups)
+        assertTrue(config.valid)
+        assertFalse(config.fallbackHold)
+        assertEquals(5250f, config.breathePeriodMs, 0.01f)
+        assertEquals(3750f, config.segmentMs, 0.01f)
+        assertEquals(3000f, config.dot3DurationMs, 0.01f)
+        assertEquals(0.8f, config.dot3Target, 0.0001f)
 
-        assertEquals(emptySet<Int>(), amllActiveGroupIndexes(display, 0f))
-        assertEquals(setOf(0, 1), amllActiveGroupIndexes(display, 2.5f))
-        assertEquals(setOf(0), amllActiveGroupIndexes(display, 3.5f))
-        assertEquals(setOf(1), amllActiveGroupIndexes(display, 4.5f))
-        assertEquals(setOf(2), amllActiveGroupIndexes(display, 5.1f))
+        val waiting = amllInterludeVisual(config, 0f)
+        assertTrue(waiting.active)
+        assertEquals(0f, waiting.opacity, 0.0001f)
+
+        val entering = amllInterludeVisual(config, 1f)
+        assertTrue(entering.active)
+        assertTrue(entering.opacity > 0f)
+        assertTrue(entering.dotOpacities.all { it > 0f })
+        assertTrue(entering.scale in 1f..1.25f)
+
+        val exiting = amllInterludeVisual(config, 11.5f)
+        assertTrue(exiting.active)
+        assertTrue(exiting.scale > 1f)
+        assertTrue(exiting.opacity > 0f)
+
+        assertFalse(amllInterludeVisual(config, 12f).active)
     }
 
     @Test
-    fun shortCuesLimitCascadeDurationAndKeepFollowingRowsCatchingUp() {
-        val timings = appleCascadeTimings(6, 300f)
+    fun seekNearInterludeEndHidesDotsLikeWebFallback() {
+        val interlude = AmllInterlude(0f, 1.5f, 0)
+        val config = buildAmllInterludeMotionConfig(
+            interlude,
+            currentSeconds = 1.4f,
+            forceReset = true,
+        )
 
-        assertEquals(0f, timings.first().delayMs)
-        assertEquals(300f, timings.first().durationMs)
-        assertTrue(timings.zipWithNext().all { (first, next) -> first.delayMs < next.delayMs })
-        assertTrue(timings.drop(1).all { it.durationMs >= 150f })
-        assertTrue(timings[1].delayMs + timings[1].durationMs <= 300f)
-        assertTrue(appleCascadeBounce(0, 6) < appleCascadeBounce(6, 6))
+        assertFalse(config.valid)
+        assertFalse(amllInterludeVisual(config, 1.4f).active)
     }
 
     @Test
-    fun cascadeSpringIsContinuousAndSettlesAtItsDestination() {
-        val easing = AppleLyricsSpringEasing(AppleLyricMotion.CascadeBounce)
+    fun placementSpringFollowsDistanceAndUserStrength() {
+        val near = amllPlacementSpring(distanceWeight = 0)
+        val far = amllPlacementSpring(distanceWeight = 5)
+        val stronger = amllPlacementSpring(
+            distanceWeight = 0,
+            strengthScale = 1.5f,
+            dampingScale = 1.2f,
+        )
 
-        assertEquals(0f, easing.transform(0f), 0.00001f)
-        assertEquals(1f, easing.transform(1f), 0.00001f)
-        assertTrue((0..1000).all { easing.transform(it / 1000f).isFinite() })
-        assertTrue(absDifference(easing.transform(0.499f), easing.transform(0.5f)) < 0.01f)
+        assertEquals(120f, near.stiffness, 0.0001f)
+        assertEquals(20f, far.stiffness, 0.0001f)
+        assertEquals(0.95f, near.dampingRatio, 0.0001f)
+        assertTrue(stronger.stiffness > near.stiffness)
+        assertTrue(stronger.dampingRatio > near.dampingRatio)
+    }
+
+    @Test
+    fun cubicBezierEasingEndpointsAndContinuity() {
+        assertEquals(0f, emphasizeEasing(0f), 0.0001f)
+        assertEquals(1f, emphasizeEasing(0.5f), 0.0001f)
+        assertEquals(0f, emphasizeEasing(1f), 0.0001f)
+        assertTrue((0..1000).all { emphasizeEasing(it / 1000f).isFinite() })
+        assertTrue(
+            abs(emphasizeEasing(0.499f) - emphasizeEasing(0.5f)) < 0.01f,
+        )
     }
 
     @Test
@@ -206,5 +268,18 @@ class KaraokeAnimationTest {
         assertEquals(listOf(1), breaks)
     }
 
-    private fun absDifference(first: Float, second: Float): Float = kotlin.math.abs(first - second)
+    @Test
+    fun cjkWordBoundariesAvoidBreakingInsideWords() {
+        val breaks = calcAmllLineBreaks(
+            widths = floatArrayOf(100f, 100f, 150f),
+            isSpace = booleanArrayOf(false, false, false),
+            isCjkBoundary = booleanArrayOf(true, true, true),
+            endsWithPunctuation = booleanArrayOf(false, false, false),
+            containerWidth = 250f,
+            isCjkWordBoundary = booleanArrayOf(false, true, false),
+            isSingleCharCjkBoundary = booleanArrayOf(false, false, false),
+        )
+
+        assertEquals(listOf(1), breaks)
+    }
 }

@@ -188,6 +188,7 @@ import com.neko.music.ui.components.LocalLiquidLayerBackdrop
 import com.neko.music.ui.components.ShareSheetLiquidSection
 import com.neko.music.ui.components.MoreSheetDragState
 import com.neko.music.ui.components.NekoInlineSkeleton
+import com.neko.music.ui.components.LyricStylePreferences
 import com.neko.music.ui.components.PlayerVolumeModal
 import com.neko.music.ui.components.isLiquidGlassEffectActive
 import com.neko.music.ui.components.rememberLiquidPageBackdrop
@@ -339,11 +340,33 @@ fun parseLrcLyrics(lrcText: String): List<LrcLine> {
         }
 
         baseTimes.forEach { baseTime ->
+            val occurrenceTime = (baseTime + offsetSeconds).coerceAtLeast(0f)
+            val shift = occurrenceTime - firstTime
+            val occurrenceSyllables = if (shift == 0f) {
+                syllables
+            } else {
+                syllables.map { syllable ->
+                    syllable.copy(
+                        time = (syllable.time + shift).coerceAtLeast(0f),
+                        endTime = syllable.endTime?.let {
+                            (it + shift).coerceAtLeast(0f)
+                        },
+                        ruby = syllable.ruby.map { ruby ->
+                            ruby.copy(
+                                time = (ruby.time + shift).coerceAtLeast(0f),
+                                endTime = ruby.endTime?.let {
+                                    (it + shift).coerceAtLeast(0f)
+                                },
+                            )
+                        },
+                    )
+                }
+            }
             result += LrcLine(
-                time = (baseTime + offsetSeconds).coerceAtLeast(0f),
+                time = occurrenceTime,
                 text = displayText,
                 translation = if (baseTimes.size == 1) translation else "",
-                syllables = if (AMLL_WORD_LYRICS_ENABLED) syllables else emptyList(),
+                syllables = if (AMLL_WORD_LYRICS_ENABLED) occurrenceSyllables else emptyList(),
                 background = background,
             )
         }
@@ -362,31 +385,44 @@ fun parseLrcLyrics(lrcText: String): List<LrcLine> {
 fun parseLyricsPayload(payload: LyricsPayload): List<LrcLine> {
     if (payload.richLines.isNotEmpty()) {
         return payload.richLines.map { line ->
+            val rawText = cleanLyricDisplayText(line.text)
+            val backgroundWrapped = line.background && isBackgroundVocalText(rawText)
+            val displayText = if (backgroundWrapped) {
+                stripBackgroundParentheses(rawText)
+            } else {
+                rawText
+            }
+            val rawSyllables = line.words.map { word ->
+                LrcSyllable(
+                    time = word.startMs / 1000f,
+                    text = word.text,
+                    endTime = word.endMs.takeIf { it > word.startMs }?.div(1000f),
+                    romanization = cleanLyricDisplayText(word.romanization),
+                    obscene = word.obscene,
+                    ruby = word.ruby.mapNotNull { ruby ->
+                        val rubyText = cleanLyricDisplayText(ruby.text)
+                        if (rubyText.isBlank()) return@mapNotNull null
+                        val rubyStartMs = ruby.startMs.takeIf { it > 0L } ?: word.startMs
+                        val rubyEndMs = ruby.endMs.takeIf { it > rubyStartMs } ?: word.endMs
+                        LrcRuby(
+                            time = rubyStartMs / 1000f,
+                            text = rubyText,
+                            endTime = rubyEndMs.takeIf { it > rubyStartMs }?.div(1000f),
+                        )
+                    },
+                )
+            }
+            val syllables = if (backgroundWrapped) {
+                stripBackgroundParenthesesFromSyllables(displayText, rawSyllables)
+            } else {
+                rawSyllables
+            }
             LrcLine(
                 time = line.startMs / 1000f,
-                text = cleanLyricDisplayText(line.text),
+                text = displayText,
                 translation = cleanLyricDisplayText(line.translation),
                 romanization = cleanLyricDisplayText(line.romanization),
-                syllables = line.words.map { word ->
-                    LrcSyllable(
-                        time = word.startMs / 1000f,
-                        text = word.text,
-                        endTime = word.endMs.takeIf { it > word.startMs }?.div(1000f),
-                        romanization = cleanLyricDisplayText(word.romanization),
-                        obscene = word.obscene,
-                        ruby = word.ruby.mapNotNull { ruby ->
-                            val rubyText = cleanLyricDisplayText(ruby.text)
-                            if (rubyText.isBlank()) return@mapNotNull null
-                            val rubyStartMs = ruby.startMs.takeIf { it > 0L } ?: word.startMs
-                            val rubyEndMs = ruby.endMs.takeIf { it > rubyStartMs } ?: word.endMs
-                            LrcRuby(
-                                time = rubyStartMs / 1000f,
-                                text = rubyText,
-                                endTime = rubyEndMs.takeIf { it > rubyStartMs }?.div(1000f),
-                            )
-                        },
-                    )
-                },
+                syllables = syllables,
                 endTime = line.endMs.takeIf { it > line.startMs }?.div(1000f),
                 background = line.background,
                 duet = line.duet,
@@ -950,6 +986,22 @@ fun PlayerScreen(
     val colorScheme = MaterialTheme.colorScheme
     val pageBackdrop = rememberLiquidPageBackdrop(colorScheme.background)
     val useLiquidStyle = isLiquidGlassEffectActive(pageBackdrop)
+    val appSettings = remember {
+        context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+    }
+    var lyricStyleRevision by remember { mutableIntStateOf(0) }
+    DisposableEffect(appSettings) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key in LyricStylePreferences.keys) lyricStyleRevision++
+        }
+        appSettings.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { appSettings.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val isWideLyricsLayout = LocalConfiguration.current.screenWidthDp >= 600
+    val lyricStyle = remember(lyricStyleRevision, isWideLyricsLayout) {
+        LyricStylePreferences.load(appSettings, isWideLyricsLayout)
+    }
+    val useStaticLyricBackground = lyricStyle.staticLyricBackgroundEnabled
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isCommentsPage = pagerState.currentPage == 0
     // 评论页只保留悬浮迷你播放器，给评论列表和输入框让出完整空间。
@@ -1072,7 +1124,31 @@ fun PlayerScreen(
             },
     ) {
         Box(modifier = Modifier.fillMaxSize().layerBackdrop(pageBackdrop)) {
-            if (useLiquidStyle) {
+            if (useStaticLyricBackground) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            if (isDarkTheme) {
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        Color(0xFF162030),
+                                        Color(0xFF241824),
+                                        pageBaseColor,
+                                    ),
+                                )
+                            } else {
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        Color(0xFFE7EFF9),
+                                        Color(0xFFF3E8F1),
+                                        pageBaseColor,
+                                    ),
+                                )
+                            },
+                        ),
+                )
+            } else if (useLiquidStyle) {
                 // 液态模式：模糊封面提供环境色，表面层再做折射。
                 AsyncImage(
                     model = coverUrl,

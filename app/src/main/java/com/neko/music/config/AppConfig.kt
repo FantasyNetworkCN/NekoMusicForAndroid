@@ -157,6 +157,13 @@ object AppConfig {
         const val KEY_LYRIC_HIDE_PASSED_LINES = "lyric_style_hide_passed_lines"
         const val KEY_LYRIC_BACKGROUND_ALWAYS_BELOW = "lyric_style_background_always_below"
         const val KEY_LYRIC_OBSCENE_MASK_MODE = "lyric_style_obscene_mask_mode"
+        const val KEY_LYRIC_ALIGN_POSITION = "lyric_style_align_position"
+        const val KEY_LYRIC_DISTANCE_BLUR = "lyric_style_distance_blur"
+        const val KEY_LYRIC_SPRING_STRENGTH = "lyric_style_spring_strength"
+        const val KEY_LYRIC_SPRING_DAMPING = "lyric_style_spring_damping"
+
+        /** 播放页轻量静态歌词背景，不进行图像采样或逐帧渲染。 */
+        const val KEY_LYRIC_STATIC_BACKGROUND = "lyric_static_background_enabled"
 
         /** @deprecated 已迁移至 [KEY_CUSTOM_BG_SUB_PAGE] */
         const val KEY_CUSTOM_PAGE_BACKGROUND = "custom_page_background_enabled"

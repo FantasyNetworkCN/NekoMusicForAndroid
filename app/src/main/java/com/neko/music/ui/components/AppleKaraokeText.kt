@@ -3,6 +3,7 @@ package com.neko.music.ui.components
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.icu.text.BreakIterator as IcuBreakIterator
 import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -76,6 +77,8 @@ private data class AmllBreakUnit(
     val isSpace: Boolean,
     val isCjk: Boolean,
     val endsWithPunctuation: Boolean,
+    val isCjkWordBoundary: Boolean = false,
+    val isSingleCharCjkBoundary: Boolean = false,
 )
 
 private val amllPunctuationRegex = Regex("[,;:!?，。；：！？、）】》」』’”)\\]}>~…]$")
@@ -99,6 +102,7 @@ internal fun AppleKaraokeText(
     softBlurDp: Float,
     wordFadeWidth: Float = AppleLyricMotion.GradientWidth,
     showWordAnnotations: Boolean = true,
+    isBackground: Boolean = false,
 ) {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer(cacheSize = 64)
@@ -179,8 +183,12 @@ internal fun AppleKaraokeText(
         val balancedText = remember(displayText, widthPx, style, measurer) {
             balanceLyricText(displayText, widthPx.toFloat(), style, measurer)
         }
-        val glyphTimings = remember(line, lineEndTime, balancedText) {
-            buildAppleGlyphTimings(line.copy(text = balancedText), lineEndTime)
+        val glyphTimings = remember(line, lineEndTime, balancedText, isBackground) {
+            buildAppleGlyphTimings(
+                line = line.copy(text = balancedText),
+                lineEndTime = lineEndTime,
+                background = isBackground,
+            )
         }
         val timingsByStart = remember(glyphTimings) {
             glyphTimings.associateBy { it.startChar }
@@ -253,8 +261,7 @@ internal fun AppleKaraokeText(
                 (now - firstStartMs) / AppleLyricMotion.FocusColorDurationMs,
             )
             val effects = min(timingStrength, activation)
-            val risePx = (fontSize.toPx() * 0.1f).coerceIn(1.5f * density.density, 6.dp.toPx())
-            val shakePx = min(0.58.dp.toPx(), fontSize.toPx() * 0.013f)
+            val emPx = fontSize.toPx()
             val shouldAnimate = timed && glyphTimings.isNotEmpty()
             val staticColor = blendLyricColor(
                 baseColor,
@@ -300,11 +307,8 @@ internal fun AppleKaraokeText(
                     val fx = glyph.timing?.let { appleGlyphVisual(it, now) }
                     withTransform({
                         translate(
-                            left = (fx?.shakeX ?: 0f) * shakePx * effects,
-                            top = (
-                                -(fx?.lift ?: 0f) * risePx +
-                                    (fx?.shakeY ?: 0f) * shakePx
-                                ) * effects,
+                            left = (fx?.shakeX ?: 0f) * emPx * effects,
+                            top = (fx?.shakeY ?: 0f) * emPx * effects,
                         )
                         val scale = 1f + ((fx?.scale ?: 1f) - 1f) * effects
                         scale(scale, scale, bounds.center)
@@ -461,6 +465,10 @@ private fun balanceLyricParagraph(
         },
         endsWithPunctuation = BooleanArray(units.size) { units[it].endsWithPunctuation },
         containerWidth = containerWidth,
+        isCjkWordBoundary = BooleanArray(units.size) { units[it].isCjkWordBoundary },
+        isSingleCharCjkBoundary = BooleanArray(units.size) {
+            units[it].isSingleCharCjkBoundary
+        },
     )
     if (breaks.isEmpty()) return text
     val breakSet = breaks.toSet()
@@ -474,11 +482,16 @@ private fun balanceLyricParagraph(
 
 private fun buildAmllBreakUnits(text: String): List<AmllBreakUnit> {
     val result = mutableListOf<AmllBreakUnit>()
-    val iterator = BreakIterator.getWordInstance(Locale.ROOT).apply { setText(text) }
+    val iterator = IcuBreakIterator.getWordInstance(Locale.getDefault()).apply { setText(text) }
+    var previousWasSingleCjkWord = false
     var start = iterator.first()
     var end = iterator.next()
-    while (end != BreakIterator.DONE) {
+    while (end != IcuBreakIterator.DONE) {
         val part = text.substring(start, end)
+        val containsCjk = part.codePoints().anyMatch(::isCjkCodePoint)
+        val wordLike = part.codePoints().anyMatch(Character::isLetterOrDigit)
+        val graphemeRanges = appleCharacterRanges(part)
+        val singleCjkWord = wordLike && containsCjk && graphemeRanges.size == 1
         if (part.isBlank()) {
             result += AmllBreakUnit(
                 start = start,
@@ -488,8 +501,11 @@ private fun buildAmllBreakUnits(text: String): List<AmllBreakUnit> {
                 isCjk = false,
                 endsWithPunctuation = false,
             )
-        } else if (part.codePoints().anyMatch(::isCjkCodePoint)) {
-            appleCharacterRanges(part).forEach { range ->
+        } else if (wordLike && containsCjk) {
+            val cjkWordBoundary = start > 0
+            val singleCjkBoundary = cjkWordBoundary &&
+                (previousWasSingleCjkWord || singleCjkWord)
+            graphemeRanges.forEachIndexed { index, range ->
                 val grapheme = part.substring(range)
                 result += AmllBreakUnit(
                     start = start + range.first,
@@ -498,6 +514,8 @@ private fun buildAmllBreakUnits(text: String): List<AmllBreakUnit> {
                     isSpace = false,
                     isCjk = grapheme.codePoints().anyMatch(::isCjkCodePoint),
                     endsWithPunctuation = amllPunctuationRegex.containsMatchIn(grapheme),
+                    isCjkWordBoundary = cjkWordBoundary && index == 0,
+                    isSingleCharCjkBoundary = singleCjkBoundary && index == 0,
                 )
             }
         } else {
@@ -510,6 +528,7 @@ private fun buildAmllBreakUnits(text: String): List<AmllBreakUnit> {
                 endsWithPunctuation = amllPunctuationRegex.containsMatchIn(part),
             )
         }
+        previousWasSingleCjkWord = singleCjkWord
         start = end
         end = iterator.next()
     }
@@ -522,6 +541,8 @@ internal fun calcAmllLineBreaks(
     isCjkBoundary: BooleanArray,
     endsWithPunctuation: BooleanArray,
     containerWidth: Float,
+    isCjkWordBoundary: BooleanArray = isCjkBoundary,
+    isSingleCharCjkBoundary: BooleanArray = BooleanArray(isCjkBoundary.size),
 ): List<Int> {
     val count = widths.size
     if (count <= 1 || containerWidth <= 0f) return emptyList()
@@ -539,6 +560,7 @@ internal fun calcAmllLineBreaks(
     val punctuationReward = (width * 0.6) * (width * 0.6)
     val spaceReward = (width * 0.4) * (width * 0.4)
     val cjkPenalty = (width * 0.15) * (width * 0.15)
+    val singleCjkPenalty = (width * 0.35) * (width * 0.35)
     val normalPenalty = (width * 0.5) * (width * 0.5)
 
     for (i in count - 1 downTo 0) {
@@ -554,10 +576,16 @@ internal fun calcAmllLineBreaks(
             if (j < count) {
                 val previous = j - 1
                 breakPenalty = when {
-                    isSpace.getOrElse(j) { false } -> normalPenalty * 4.0
+                    isSpace.getOrElse(j) { false } -> normalPenalty
                     endsWithPunctuation.getOrElse(previous) { false } -> -punctuationReward
                     isSpace.getOrElse(previous) { false } -> -spaceReward
-                    isCjkBoundary.getOrElse(j) { false } -> cjkPenalty
+                    isCjkWordBoundary.getOrElse(j) { false } -> {
+                        if (isSingleCharCjkBoundary.getOrElse(j) { false }) {
+                            singleCjkPenalty
+                        } else {
+                            cjkPenalty
+                        }
+                    }
                     else -> normalPenalty
                 }
             }
@@ -719,7 +747,8 @@ private fun drawAnnotationText(
     val left = annotation.left
     val baseline = annotation.baseline
     val width = annotation.width
-    paint.setColorWithAlpha(baseColor, unplayedAlpha * 0.86f)
+    val subLineAlpha = AppleLyricMotion.SubLineOpacity
+    paint.setColorWithAlpha(baseColor, unplayedAlpha * subLineAlpha)
     nativeCanvas.drawText(text, left, baseline, paint)
     if (!timed || width <= 0f) return
     val duration = (annotation.endSeconds - annotation.startSeconds).coerceAtLeast(0.001f)
@@ -727,7 +756,8 @@ private fun drawAnnotationText(
         ((nowMs / 1000f) - annotation.startSeconds) / duration,
     )
     if (progress <= 0f) return
-    val alpha = (0.86f + 0.14f * effects).coerceIn(0f, 1f)
+    val alpha = (subLineAlpha + (1f - subLineAlpha) * progress * (0.55f + 0.45f * effects))
+        .coerceIn(0f, 1f)
     paint.setColorWithAlpha(highlightColor, alpha)
     nativeCanvas.save()
     nativeCanvas.clipRect(left, baseline - paint.textSize * 1.2f, left + width * progress, baseline + paint.textSize * 0.4f)

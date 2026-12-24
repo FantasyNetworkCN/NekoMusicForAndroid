@@ -163,7 +163,7 @@
     <string name="lyric_highlight_preview_next">下一句歌词示意</string>
     <string name="lyrics_style_section">歌词</string>
     <string name="lyrics_style_entry_title">歌词样式</string>
-    <string name="lyrics_style_entry_subtitle">字号、行距、逐字扫光、和声、对唱、注音、发光、滚动动画与高亮颜色</string>
+    <string name="lyrics_style_entry_subtitle">字号、焦点位置、景深、逐字扫光、和声、对唱、注音、弹簧滚动、轻量背景与高亮颜色</string>
     <string name="lyrics_style_screen_title">歌词样式</string>
     <string name="lyrics_style_preview">实时预览</string>
     <string name="lyrics_style_preview_previous">夜が静かに降りてくる</string>
@@ -174,8 +174,9 @@
     <string name="lyrics_style_text_layout">文字与布局</string>
     <string name="lyrics_style_font_size">歌词字号</string>
     <string name="lyrics_style_line_spacing">行间距</string>
+    <string name="lyrics_style_align_position">焦点位置</string>
     <string name="lyrics_style_scale_current">当前行放大</string>
-    <string name="lyrics_style_scale_current_subtitle">当前句从 0.98 倍平滑放大到 1.0 倍</string>
+    <string name="lyrics_style_scale_current_subtitle">非当前行缩小到 0.97 倍，当前句平滑恢复到 1.0 倍</string>
     <string name="lyrics_style_center_text">居中显示</string>
     <string name="lyrics_style_center_text_subtitle">歌词水平居中，滚动锚点保持不变</string>
     <string name="lyrics_style_show_translation">显示翻译</string>
@@ -185,7 +186,7 @@
     <string name="lyrics_style_word_fade_width">逐词扫光宽度</string>
     <string name="lyrics_style_word_fade_width_subtitle">控制逐词高亮边缘的柔和过渡范围</string>
     <string name="lyrics_style_hide_passed">隐藏已经唱过的歌词</string>
-    <string name="lyrics_style_hide_passed_subtitle">自动播放时淡出当前句之前的歌词，手动浏览时仍会显示</string>
+    <string name="lyrics_style_hide_passed_subtitle">播放时隐藏焦点之前的歌词；进入间奏或暂停时保持清晰</string>
     <string name="lyrics_style_background_below">和声始终显示在主歌词下方</string>
     <string name="lyrics_style_background_below_subtitle">关闭时，早于主歌词开始的背景行会排在主歌词上方</string>
     <string name="lyrics_style_obscene_mask">不雅歌词遮罩</string>
@@ -193,7 +194,7 @@
     <string name="lyrics_style_obscene_mask_off">关闭</string>
     <string name="lyrics_style_obscene_mask_partial">部分遮罩</string>
     <string name="lyrics_style_obscene_mask_full">完整遮罩</string>
-    <string name="lyrics_style_preview_harmony">和声 · 背景行并行</string>
+    <string name="lyrics_style_preview_harmony">和声 · 背景人声</string>
     <string name="lyrics_style_effects">样式效果</string>
     <string name="lyrics_style_karaoke">逐字扫光</string>
     <string name="lyrics_style_karaoke_subtitle">按逐字时间轴渐进高亮；关闭后整句直接高亮</string>
@@ -201,6 +202,13 @@
     <string name="lyrics_style_glow_subtitle">在高亮文字后叠加柔和光晕</string>
     <string name="lyrics_style_smooth_scroll">平滑滚动</string>
     <string name="lyrics_style_smooth_scroll_subtitle">切行时平滑滚动；关闭后即时跳转</string>
+    <string name="lyrics_style_distance_blur">距离景深模糊</string>
+    <string name="lyrics_style_distance_blur_subtitle">远离焦点的歌词逐渐模糊；触摸拖动和悬停时保持清晰</string>
+    <string name="lyrics_style_spring_strength">弹簧强度</string>
+    <string name="lyrics_style_spring_damping">弹簧阻尼</string>
+    <string name="lyrics_style_background_section">歌词背景</string>
+    <string name="lyrics_style_background_enabled">启用轻量静态背景</string>
+    <string name="lyrics_style_background_enabled_subtitle">使用主题静态渐变，不采样封面、不进行逐帧渲染，优先保证流畅与省电</string>
     <string name="lyrics_style_active_alpha">当前行亮度</string>
     <string name="lyrics_style_inactive_alpha">其他行透明度</string>
     <string name="lyrics_style_highlight_color">高亮颜色</string>

@@ -66,6 +66,26 @@ class LyricsPayloadParseTest {
     }
 
     @Test
+    fun stripsParenthesesFromRichBackgroundVocalText() {
+        val parsed = parseLyricsPayload(
+            LyricsPayload(
+                lyrics = "",
+                richLines = listOf(
+                    RichLyricLine(
+                        startMs = 1_000,
+                        endMs = 2_500,
+                        text = "(背景和声)",
+                        background = true,
+                    )
+                ),
+            )
+        )
+
+        assertEquals("背景和声", parsed.single().text)
+        assertEquals(true, parsed.single().background)
+    }
+
+    @Test
     fun preservesAmllBackgroundDuetAndWordMetadata() {
         val parsed = parseLyricsPayload(
             LyricsPayload(
@@ -142,5 +162,17 @@ class LyricsPayloadParseTest {
         )
 
         assertEquals(listOf("quoted", "直接翻译"), parsed.map { it.translation })
+    }
+
+    @Test
+    fun shiftsEnhancedWordTimesForRepeatedLineTimestamps() {
+        val parsed = parseLrcLyrics(
+            "[00:03.00][00:05.00]<00:03.00>逐<00:03.50>字<00:04.00>",
+        )
+
+        assertEquals(listOf(3f, 5f), parsed.map { it.time })
+        assertEquals(listOf(3f, 3.5f), parsed[0].syllables.map { it.time })
+        assertEquals(listOf(5f, 5.5f), parsed[1].syllables.map { it.time })
+        assertEquals(listOf(4f, 6f), parsed.map { it.syllables.last().endTime })
     }
 }

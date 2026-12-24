@@ -19,6 +19,11 @@ data class LyricStyleSettings(
     val hidePassedLines: Boolean,
     val backgroundAlwaysBelow: Boolean,
     val obsceneMaskMode: AmllObsceneMaskMode,
+    val alignPosition: Float,
+    val distanceBlurEnabled: Boolean,
+    val springStrength: Float,
+    val springDamping: Float,
+    val staticLyricBackgroundEnabled: Boolean,
 ) {
     fun resolvedFontSizeSp(isWideLayout: Boolean): Float =
         if (fontSizeSp > 0f) fontSizeSp else 34f
@@ -35,11 +40,15 @@ object LyricStylePreferences {
     const val INACTIVE_ALPHA_MAX = 0.50f
     const val WORD_FADE_WIDTH_MIN = 0.1f
     const val WORD_FADE_WIDTH_MAX = 1.0f
+    const val ALIGN_POSITION_MIN = 0.25f
+    const val ALIGN_POSITION_MAX = 0.65f
+    const val SPRING_SCALE_MIN = 0.5f
+    const val SPRING_SCALE_MAX = 1.5f
 
     const val DEFAULT_FONT_SIZE = 0f
-    const val DEFAULT_LINE_SPACING = 28f
-    const val DEFAULT_ACTIVE_ALPHA = 0.94f
-    const val DEFAULT_INACTIVE_ALPHA = 0.18f
+    const val DEFAULT_LINE_SPACING = 14f
+    const val DEFAULT_ACTIVE_ALPHA = 0.85f
+    const val DEFAULT_INACTIVE_ALPHA = 0.20f
     const val DEFAULT_SCALE_CURRENT = true
     const val DEFAULT_GLOW = true
     const val DEFAULT_KARAOKE = true
@@ -49,8 +58,13 @@ object LyricStylePreferences {
     const val DEFAULT_SHOW_ROMANIZATION = true
     const val DEFAULT_WORD_FADE_WIDTH = 0.5f
     const val DEFAULT_HIDE_PASSED_LINES = false
-    const val DEFAULT_BACKGROUND_ALWAYS_BELOW = false
+    const val DEFAULT_BACKGROUND_ALWAYS_BELOW = true
     val DEFAULT_OBSCENE_MASK_MODE = AmllObsceneMaskMode.Disabled
+    const val DEFAULT_ALIGN_POSITION = 0.5f
+    const val DEFAULT_DISTANCE_BLUR = true
+    const val DEFAULT_SPRING_STRENGTH = 1f
+    const val DEFAULT_SPRING_DAMPING = 1f
+    const val DEFAULT_STATIC_LYRIC_BACKGROUND = true
 
     val keys: Set<String> = setOf(
         AppConfig.PrefConfig.KEY_LYRIC_HIGHLIGHT_COLOR,
@@ -69,6 +83,11 @@ object LyricStylePreferences {
         AppConfig.PrefConfig.KEY_LYRIC_HIDE_PASSED_LINES,
         AppConfig.PrefConfig.KEY_LYRIC_BACKGROUND_ALWAYS_BELOW,
         AppConfig.PrefConfig.KEY_LYRIC_OBSCENE_MASK_MODE,
+        AppConfig.PrefConfig.KEY_LYRIC_ALIGN_POSITION,
+        AppConfig.PrefConfig.KEY_LYRIC_DISTANCE_BLUR,
+        AppConfig.PrefConfig.KEY_LYRIC_SPRING_STRENGTH,
+        AppConfig.PrefConfig.KEY_LYRIC_SPRING_DAMPING,
+        AppConfig.PrefConfig.KEY_LYRIC_STATIC_BACKGROUND,
     )
 
     fun load(prefs: SharedPreferences, isWideLayout: Boolean): LyricStyleSettings {
@@ -140,6 +159,26 @@ object LyricStylePreferences {
                     DEFAULT_OBSCENE_MASK_MODE.prefValue,
                 )
             ),
+            alignPosition = prefs.getFloat(
+                AppConfig.PrefConfig.KEY_LYRIC_ALIGN_POSITION,
+                DEFAULT_ALIGN_POSITION,
+            ).coerceIn(ALIGN_POSITION_MIN, ALIGN_POSITION_MAX),
+            distanceBlurEnabled = prefs.getBoolean(
+                AppConfig.PrefConfig.KEY_LYRIC_DISTANCE_BLUR,
+                DEFAULT_DISTANCE_BLUR,
+            ),
+            springStrength = prefs.getFloat(
+                AppConfig.PrefConfig.KEY_LYRIC_SPRING_STRENGTH,
+                DEFAULT_SPRING_STRENGTH,
+            ).coerceIn(SPRING_SCALE_MIN, SPRING_SCALE_MAX),
+            springDamping = prefs.getFloat(
+                AppConfig.PrefConfig.KEY_LYRIC_SPRING_DAMPING,
+                DEFAULT_SPRING_DAMPING,
+            ).coerceIn(SPRING_SCALE_MIN, SPRING_SCALE_MAX),
+            staticLyricBackgroundEnabled = prefs.getBoolean(
+                AppConfig.PrefConfig.KEY_LYRIC_STATIC_BACKGROUND,
+                DEFAULT_STATIC_LYRIC_BACKGROUND,
+            ),
         )
     }
 
@@ -163,6 +202,14 @@ object LyricStylePreferences {
                 settings.backgroundAlwaysBelow,
             )
             .putInt(AppConfig.PrefConfig.KEY_LYRIC_OBSCENE_MASK_MODE, settings.obsceneMaskMode.prefValue)
+            .putFloat(AppConfig.PrefConfig.KEY_LYRIC_ALIGN_POSITION, settings.alignPosition)
+            .putBoolean(AppConfig.PrefConfig.KEY_LYRIC_DISTANCE_BLUR, settings.distanceBlurEnabled)
+            .putFloat(AppConfig.PrefConfig.KEY_LYRIC_SPRING_STRENGTH, settings.springStrength)
+            .putFloat(AppConfig.PrefConfig.KEY_LYRIC_SPRING_DAMPING, settings.springDamping)
+            .putBoolean(
+                AppConfig.PrefConfig.KEY_LYRIC_STATIC_BACKGROUND,
+                settings.staticLyricBackgroundEnabled,
+            )
             .apply()
     }
 
@@ -183,6 +230,11 @@ object LyricStylePreferences {
             .remove(AppConfig.PrefConfig.KEY_LYRIC_HIDE_PASSED_LINES)
             .remove(AppConfig.PrefConfig.KEY_LYRIC_BACKGROUND_ALWAYS_BELOW)
             .remove(AppConfig.PrefConfig.KEY_LYRIC_OBSCENE_MASK_MODE)
+            .remove(AppConfig.PrefConfig.KEY_LYRIC_ALIGN_POSITION)
+            .remove(AppConfig.PrefConfig.KEY_LYRIC_DISTANCE_BLUR)
+            .remove(AppConfig.PrefConfig.KEY_LYRIC_SPRING_STRENGTH)
+            .remove(AppConfig.PrefConfig.KEY_LYRIC_SPRING_DAMPING)
+            .remove(AppConfig.PrefConfig.KEY_LYRIC_STATIC_BACKGROUND)
             .apply()
         return load(prefs, isWideLayout)
     }

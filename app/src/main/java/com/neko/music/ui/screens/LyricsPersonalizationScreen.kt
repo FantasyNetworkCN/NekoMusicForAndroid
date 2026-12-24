@@ -251,6 +251,17 @@ fun LyricsPersonalizationScreen(
                             },
                         )
                         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
+                        LyricSliderSetting(
+                            title = stringResource(R.string.lyrics_style_align_position),
+                            valueText = "${(style.alignPosition * 100).roundToInt()}%",
+                            value = style.alignPosition,
+                            valueRange = LyricStylePreferences.ALIGN_POSITION_MIN..LyricStylePreferences.ALIGN_POSITION_MAX,
+                            isDarkChrome = isDarkChrome,
+                            onValueChange = { value ->
+                                updateStyle { it.copy(alignPosition = value) }
+                            },
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
                         LyricSwitchSetting(
                             title = stringResource(R.string.lyrics_style_scale_current),
                             subtitle = stringResource(R.string.lyrics_style_scale_current_subtitle),
@@ -370,6 +381,40 @@ fun LyricsPersonalizationScreen(
                         )
                         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
                         LyricSliderSetting(
+                            title = stringResource(R.string.lyrics_style_spring_strength),
+                            valueText = "${(style.springStrength * 100).roundToInt()}%",
+                            value = style.springStrength,
+                            valueRange = LyricStylePreferences.SPRING_SCALE_MIN..
+                                LyricStylePreferences.SPRING_SCALE_MAX,
+                            isDarkChrome = isDarkChrome,
+                            onValueChange = { value ->
+                                updateStyle { it.copy(springStrength = value) }
+                            },
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
+                        LyricSliderSetting(
+                            title = stringResource(R.string.lyrics_style_spring_damping),
+                            valueText = "${(style.springDamping * 100).roundToInt()}%",
+                            value = style.springDamping,
+                            valueRange = LyricStylePreferences.SPRING_SCALE_MIN..
+                                LyricStylePreferences.SPRING_SCALE_MAX,
+                            isDarkChrome = isDarkChrome,
+                            onValueChange = { value ->
+                                updateStyle { it.copy(springDamping = value) }
+                            },
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
+                        LyricSwitchSetting(
+                            title = stringResource(R.string.lyrics_style_distance_blur),
+                            subtitle = stringResource(R.string.lyrics_style_distance_blur_subtitle),
+                            checked = style.distanceBlurEnabled,
+                            isDarkChrome = isDarkChrome,
+                            onCheckedChange = { checked ->
+                                updateStyle { it.copy(distanceBlurEnabled = checked) }
+                            },
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
+                        LyricSliderSetting(
                             title = stringResource(R.string.lyrics_style_active_alpha),
                             valueText = "${(style.activeAlpha * 100).roundToInt()}%",
                             value = style.activeAlpha,
@@ -388,6 +433,23 @@ fun LyricsPersonalizationScreen(
                             isDarkChrome = isDarkChrome,
                             onValueChange = { value ->
                                 updateStyle { it.copy(inactiveAlpha = value) }
+                            },
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    SettingSection(
+                        title = stringResource(R.string.lyrics_style_background_section),
+                        useDarkAppearance = isDarkChrome,
+                    ) {
+                        LyricSwitchSetting(
+                            title = stringResource(R.string.lyrics_style_background_enabled),
+                            subtitle = stringResource(R.string.lyrics_style_background_enabled_subtitle),
+                            checked = style.staticLyricBackgroundEnabled,
+                            isDarkChrome = isDarkChrome,
+                            onCheckedChange = { checked ->
+                                updateStyle { it.copy(staticLyricBackgroundEnabled = checked) }
                             },
                         )
                     }

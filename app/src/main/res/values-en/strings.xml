@@ -164,7 +164,7 @@
     <string name="lyric_highlight_preview_next">Next line</string>
     <string name="lyrics_style_section">Lyrics</string>
     <string name="lyrics_style_entry_title">Lyric style</string>
-    <string name="lyrics_style_entry_subtitle">Font size, line spacing, karaoke sweep, harmony, duet, ruby, glow, scroll motion and highlight color</string>
+    <string name="lyrics_style_entry_subtitle">Font size, focus position, depth blur, word sweep, harmony, duet, ruby, spring scrolling, lightweight background and highlight color</string>
     <string name="lyrics_style_screen_title">Lyric style</string>
     <string name="lyrics_style_preview">Live preview</string>
     <string name="lyrics_style_preview_previous">夜が静かに降りてくる</string>
@@ -175,8 +175,9 @@
     <string name="lyrics_style_text_layout">Text &amp; layout</string>
     <string name="lyrics_style_font_size">Lyric font size</string>
     <string name="lyrics_style_line_spacing">Line spacing</string>
+    <string name="lyrics_style_align_position">Focus position</string>
     <string name="lyrics_style_scale_current">Scale current line</string>
-    <string name="lyrics_style_scale_current_subtitle">Ease the current line from 0.98× to 1.0×</string>
+    <string name="lyrics_style_scale_current_subtitle">Shrink inactive lines to 0.97× and ease the current line back to 1.0×</string>
     <string name="lyrics_style_center_text">Center text</string>
     <string name="lyrics_style_center_text_subtitle">Center lyric lines horizontally without moving the scroll anchor</string>
     <string name="lyrics_style_show_translation">Show translation</string>
@@ -186,7 +187,7 @@
     <string name="lyrics_style_word_fade_width">Word sweep width</string>
     <string name="lyrics_style_word_fade_width_subtitle">Control the soft gradient width at each word highlight edge</string>
     <string name="lyrics_style_hide_passed">Hide passed lyrics</string>
-    <string name="lyrics_style_hide_passed_subtitle">Fade out lyrics before the current line while playing; manual browsing still shows them</string>
+    <string name="lyrics_style_hide_passed_subtitle">Hide lyrics before the focus while playing; interludes and pause keep them visible</string>
     <string name="lyrics_style_background_below">Keep background vocals below the main line</string>
     <string name="lyrics_style_background_below_subtitle">When off, background lines that start earlier appear above the main line</string>
     <string name="lyrics_style_obscene_mask">Explicit-word mask</string>
@@ -194,7 +195,7 @@
     <string name="lyrics_style_obscene_mask_off">Off</string>
     <string name="lyrics_style_obscene_mask_partial">Partial</string>
     <string name="lyrics_style_obscene_mask_full">Full</string>
-    <string name="lyrics_style_preview_harmony">Harmony · parallel background lines</string>
+    <string name="lyrics_style_preview_harmony">Harmony · background vocal</string>
     <string name="lyrics_style_effects">Style effects</string>
     <string name="lyrics_style_karaoke">Word-by-word sweep</string>
     <string name="lyrics_style_karaoke_subtitle">Follow word timestamps; turn off to highlight the whole line at once</string>
@@ -202,6 +203,13 @@
     <string name="lyrics_style_glow_subtitle">Add a soft glow behind the highlighted text</string>
     <string name="lyrics_style_smooth_scroll">Smooth scrolling</string>
     <string name="lyrics_style_smooth_scroll_subtitle">Animate line changes; turn off for instant jumps</string>
+    <string name="lyrics_style_distance_blur">Distance blur</string>
+    <string name="lyrics_style_distance_blur_subtitle">Blur lines farther from focus; touch scrolling and hover keep them sharp</string>
+    <string name="lyrics_style_spring_strength">Spring strength</string>
+    <string name="lyrics_style_spring_damping">Spring damping</string>
+    <string name="lyrics_style_background_section">Lyric background</string>
+    <string name="lyrics_style_background_enabled">Enable lightweight static background</string>
+    <string name="lyrics_style_background_enabled_subtitle">Use a static theme gradient with no album sampling or per-frame rendering for maximum smoothness and battery life</string>
     <string name="lyrics_style_active_alpha">Current-line brightness</string>
     <string name="lyrics_style_inactive_alpha">Inactive-line opacity</string>
     <string name="lyrics_style_highlight_color">Highlight color</string>
