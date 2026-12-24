@@ -123,11 +123,18 @@ class KaraokeAnimationTest {
             LrcLine(20f, "第三句"),
         )
 
-        val display = appleDisplayLyrics(lines)
+        val document = processAmllLyrics(
+            lines,
+            options = AmllOptimizeOptions(tryAdvanceStartTime = false),
+        )
+        val display = appleDisplayGroups(document.groups)
 
-        assertEquals(listOf(0f, 7f), display.filter { it.text.isBlank() }.map { it.time })
-        assertEquals(listOf(4.75f, 11.75f), display.filter { it.text.isBlank() }.map { it.endTime })
-        assertEquals(lines, display.filter { it.text.isNotBlank() })
+        assertEquals(listOf(0f, 7f), display.filter { it.isInterlude }.map { it.startTime })
+        assertEquals(listOf(4.75f, 11.75f), display.filter { it.isInterlude }.map { it.endTime })
+        assertEquals(
+            lines.map { it.time to it.text },
+            display.filterNot { it.isInterlude }.map { it.main.time to it.main.text },
+        )
     }
 
     @Test
@@ -138,11 +145,17 @@ class KaraokeAnimationTest {
             LrcLine(5f, "下一句"),
         )
 
-        assertEquals(emptySet<Int>(), appleActiveLineIndexes(lines, 0f))
-        assertEquals(setOf(0, 1), appleActiveLineIndexes(lines, 2.5f))
-        assertEquals(setOf(0), appleActiveLineIndexes(lines, 3.5f))
-        assertEquals(setOf(1), appleActiveLineIndexes(lines, 4.5f))
-        assertEquals(setOf(2), appleActiveLineIndexes(lines, 5.1f))
+        val document = processAmllLyrics(
+            lines,
+            options = AmllOptimizeOptions(tryAdvanceStartTime = false),
+        )
+        val display = appleDisplayGroups(document.groups)
+
+        assertEquals(emptySet<Int>(), amllActiveGroupIndexes(display, 0f))
+        assertEquals(setOf(0, 1), amllActiveGroupIndexes(display, 2.5f))
+        assertEquals(setOf(0), amllActiveGroupIndexes(display, 3.5f))
+        assertEquals(setOf(1), amllActiveGroupIndexes(display, 4.5f))
+        assertEquals(setOf(2), amllActiveGroupIndexes(display, 5.1f))
     }
 
     @Test
@@ -165,6 +178,32 @@ class KaraokeAnimationTest {
         assertEquals(1f, easing.transform(1f), 0.00001f)
         assertTrue((0..1000).all { easing.transform(it / 1000f).isFinite() })
         assertTrue(absDifference(easing.transform(0.499f), easing.transform(0.5f)) < 0.01f)
+    }
+
+    @Test
+    fun balancedLineBreaksPreferFullBalancedRows() {
+        val breaks = calcAmllLineBreaks(
+            widths = floatArrayOf(100f, 100f, 100f, 100f),
+            isSpace = booleanArrayOf(false, false, false, false),
+            isCjkBoundary = booleanArrayOf(false, false, false, false),
+            endsWithPunctuation = booleanArrayOf(false, false, false, false),
+            containerWidth = 220f,
+        )
+
+        assertEquals(listOf(2), breaks)
+    }
+
+    @Test
+    fun punctuationAndSpaceOffsetsShareLineWidth() {
+        val breaks = calcAmllLineBreaks(
+            widths = floatArrayOf(150f, 150f, 50f),
+            isSpace = booleanArrayOf(false, false, false),
+            isCjkBoundary = booleanArrayOf(false, false, false),
+            endsWithPunctuation = booleanArrayOf(false, false, false),
+            containerWidth = 200f,
+        )
+
+        assertEquals(listOf(1), breaks)
     }
 
     private fun absDifference(first: Float, second: Float): Float = kotlin.math.abs(first - second)

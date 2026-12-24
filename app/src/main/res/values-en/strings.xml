@@ -164,7 +164,7 @@
     <string name="lyric_highlight_preview_next">Next line</string>
     <string name="lyrics_style_section">Lyrics</string>
     <string name="lyrics_style_entry_title">Lyric style</string>
-    <string name="lyrics_style_entry_subtitle">Font size, line spacing, karaoke sweep, glow, scroll motion and highlight color</string>
+    <string name="lyrics_style_entry_subtitle">Font size, line spacing, karaoke sweep, harmony, duet, ruby, glow, scroll motion and highlight color</string>
     <string name="lyrics_style_screen_title">Lyric style</string>
     <string name="lyrics_style_preview">Live preview</string>
     <string name="lyrics_style_preview_previous">夜が静かに降りてくる</string>
@@ -183,6 +183,18 @@
     <string name="lyrics_style_show_translation_subtitle">Display translated lyrics below each line</string>
     <string name="lyrics_style_show_romanization">Show romanization</string>
     <string name="lyrics_style_show_romanization_subtitle">Display romanized or phonetic lyrics below each line</string>
+    <string name="lyrics_style_word_fade_width">Word sweep width</string>
+    <string name="lyrics_style_word_fade_width_subtitle">Control the soft gradient width at each word highlight edge</string>
+    <string name="lyrics_style_hide_passed">Hide passed lyrics</string>
+    <string name="lyrics_style_hide_passed_subtitle">Fade out lyrics before the current line while playing; manual browsing still shows them</string>
+    <string name="lyrics_style_background_below">Keep background vocals below the main line</string>
+    <string name="lyrics_style_background_below_subtitle">When off, background lines that start earlier appear above the main line</string>
+    <string name="lyrics_style_obscene_mask">Explicit-word mask</string>
+    <string name="lyrics_style_obscene_mask_subtitle">Mask words marked as explicit according to AMLL rules</string>
+    <string name="lyrics_style_obscene_mask_off">Off</string>
+    <string name="lyrics_style_obscene_mask_partial">Partial</string>
+    <string name="lyrics_style_obscene_mask_full">Full</string>
+    <string name="lyrics_style_preview_harmony">Harmony · parallel background lines</string>
     <string name="lyrics_style_effects">Style effects</string>
     <string name="lyrics_style_karaoke">Word-by-word sweep</string>
     <string name="lyrics_style_karaoke_subtitle">Follow word timestamps; turn off to highlight the whole line at once</string>

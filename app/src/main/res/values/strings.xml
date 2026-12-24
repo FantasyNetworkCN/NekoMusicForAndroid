@@ -174,7 +174,7 @@
     <string name="lyric_highlight_preview_next">下一句歌词示意喵</string>
     <string name="lyrics_style_section">歌词喵</string>
     <string name="lyrics_style_entry_title">歌词样式喵</string>
-    <string name="lyrics_style_entry_subtitle">字号、行距、逐字扫光、发光、滚动动画和高亮颜色都能调喵</string>
+    <string name="lyrics_style_entry_subtitle">字号、行距、逐字扫光、和声、对唱、注音、发光、滚动动画和高亮颜色都能调喵</string>
     <string name="lyrics_style_screen_title">歌词样式喵</string>
     <string name="lyrics_style_preview">实时预览喵</string>
     <string name="lyrics_style_preview_previous">夜が静かに降りてくる喵</string>
@@ -193,6 +193,18 @@
     <string name="lyrics_style_show_translation_subtitle">在歌词下方显示翻译内容喵</string>
     <string name="lyrics_style_show_romanization">显示罗马音喵</string>
     <string name="lyrics_style_show_romanization_subtitle">在歌词下方显示罗马音或音译内容喵</string>
+    <string name="lyrics_style_word_fade_width">逐词扫光宽度喵</string>
+    <string name="lyrics_style_word_fade_width_subtitle">控制逐词高亮边缘的柔和过渡范围喵</string>
+    <string name="lyrics_style_hide_passed">隐藏已经唱过的歌词喵</string>
+    <string name="lyrics_style_hide_passed_subtitle">自动播放时淡出当前句之前的歌词喵</string>
+    <string name="lyrics_style_background_below">和声始终显示在主歌词下方喵</string>
+    <string name="lyrics_style_background_below_subtitle">关闭时，早于主歌词开始的背景行会排在主歌词上方喵</string>
+    <string name="lyrics_style_obscene_mask">不雅歌词遮罩喵</string>
+    <string name="lyrics_style_obscene_mask_subtitle">按 AMLL 规则遮罩标记为不雅的逐词歌词喵</string>
+    <string name="lyrics_style_obscene_mask_off">关闭喵</string>
+    <string name="lyrics_style_obscene_mask_partial">部分遮罩喵</string>
+    <string name="lyrics_style_obscene_mask_full">完整遮罩喵</string>
+    <string name="lyrics_style_preview_harmony">和声 · 背景行并行喵</string>
     <string name="lyrics_style_effects">样式效果喵</string>
     <string name="lyrics_style_karaoke">逐字扫光喵</string>
     <string name="lyrics_style_karaoke_subtitle">按逐字时间轴渐进高亮；关闭后整句直接高亮喵</string>

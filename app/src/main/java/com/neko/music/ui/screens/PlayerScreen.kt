@@ -225,11 +225,21 @@ fun resolveTrackDurationSeconds(musicDurationMeta: Int, playerDurationMs: Long):
     }
 }
 
+// LRC 注音片段（时间单位为秒）
+data class LrcRuby(
+    val time: Float,
+    val text: String,
+    val endTime: Float? = null,
+)
+
 // LRC 逐字时间戳
 data class LrcSyllable(
     val time: Float,
     val text: String,
     val endTime: Float? = null,
+    val romanization: String = "",
+    val obscene: Boolean = false,
+    val ruby: List<LrcRuby> = emptyList(),
 )
 
 // LRC歌词行数据类
@@ -240,80 +250,111 @@ data class LrcLine(
     val romanization: String = "", // 罗马音（可选）
     val syllables: List<LrcSyllable> = emptyList(), // 增强 LRC 的逐字时间戳（可选）
     val endTime: Float? = null,
+    val background: Boolean = false, // 背景和声行
+    val duet: Boolean = false, // 对唱行
 )
 
-private val syllableTimestampRegex = Regex("<(\\d{1,3}):(\\d{2})(?:\\.(\\d{1,5}))?>")
+private val lrcTimeTagRegex = Regex("\\[(\\d{1,3}):(\\d{1,2})(?:[.:](\\d{1,5}))?\\]")
+private val lrcWordTimeTagRegex = Regex("(?:<|\\[)(\\d{1,3}):(\\d{1,2})(?:[.:](\\d{1,5}))?(?:>|\\])")
+private val lrcOffsetRegex = Regex("^\\[offset:\\s*([+-]?\\d+)\\]$", RegexOption.IGNORE_CASE)
 
 private const val AMLL_WORD_LYRICS_ENABLED = true
 
-// 解析 LRC 格式歌词（支持双语）
+// 解析 LRC 格式歌词，支持时间偏移、多时间轴、双语、背景和声与逐字/逐词时间戳。
 fun parseLrcLyrics(lrcText: String): List<LrcLine> {
     val lines = lrcText.lines()
     val result = mutableListOf<LrcLine>()
-
+    var offsetSeconds = 0f
     var i = 0
-    val timeRegex = Regex("\\[(\\d{2}):(\\d{2})\\.(\\d{1,5})\\]")
-
     while (i < lines.size) {
-        val line = lines[i].trim()
+        val rawLine = lines[i].trim()
+        i++
+        if (rawLine.isEmpty() || rawLine.startsWith("#") || rawLine.startsWith("//")) continue
 
-        // 跳过空行
-        if (line.isEmpty()) {
-            i++
+        lrcOffsetRegex.matchEntire(rawLine)?.let { match ->
+            offsetSeconds = match.groupValues[1].toFloatOrNull()?.div(1000f) ?: 0f
             continue
         }
 
-        // 解析时间戳 [mm:ss.xxx]（支持1-5位毫秒）
-        val match = timeRegex.find(line)
-
-        if (match != null) {
-            val minutes = match.groupValues[1].toInt()
-            val seconds = match.groupValues[2].toInt()
-            val millisecondsStr = match.groupValues[3]
-
-            // 根据毫秒位数计算时间
-            val milliseconds = millisecondsStr.toFloat()
-            val time = minutes * 60 + seconds + milliseconds / 1000f
-
-            // 提取歌词文本，并解析增强 LRC 的 <mm:ss.xxx> 逐字时间戳
-            val rawText = line.substring(match.range.last + 1).trim()
-            val (text, parsedSyllables) = parseSyllableTimestamps(rawText, time)
-            val syllables = if (AMLL_WORD_LYRICS_ENABLED) parsedSyllables else emptyList()
-
-            // 检查是否有翻译（下一行可能包含翻译）
-            var translation: String? = null
-            var hasTranslation = false
-            if (i + 1 < lines.size) {
-                val nextLine = lines[i + 1].trim()
-                // 翻译行通常以 { } 包裹，且不包含时间戳
-                if (nextLine.startsWith("{") && nextLine.endsWith("}") && !timeRegex.containsMatchIn(nextLine)) {
-                    hasTranslation = true
-                    // 提取花括号内的内容
-                    var content = nextLine.substring(1, nextLine.length - 1)
-                    // 去掉转义字符和引号
-                    content = content.replace("\\", "").replace("\"", "").replace("'", "")
-                    translation = cleanLyricDisplayText(content)
-                }
-            }
-
-            result.add(
-                LrcLine(
-                    time = time,
-                    text = cleanLyricDisplayText(text),
-                    translation = translation.orEmpty(),
-                    syllables = syllables,
-                )
+        val baseTimes = mutableListOf<Float>()
+        var contentStart = 0
+        while (true) {
+            val match = lrcTimeTagRegex.matchAt(rawLine, contentStart) ?: break
+            baseTimes += parseLrcTime(
+                match.groupValues[1],
+                match.groupValues[2],
+                match.groupValues[3],
             )
+            contentStart = match.range.last + 1
+        }
+        if (baseTimes.isEmpty()) continue
 
-            // 如果有翻译行，跳过它
-            if (hasTranslation) {
+        val rawContent = rawLine.substring(contentStart).trim()
+        if (rawContent.isEmpty()) {
+            val endTime = (baseTimes.last() + offsetSeconds).coerceAtLeast(0f)
+            val previous = result.lastOrNull()
+            if (previous != null && endTime > previous.time && previous.endTime == null) {
+                result[result.lastIndex] = previous.copy(endTime = endTime)
+            }
+            continue
+        }
+
+        val firstTime = (baseTimes.first() + offsetSeconds).coerceAtLeast(0f)
+        val (parsedText, parsedSyllables) = parseLyricSyllables(rawContent, firstTime)
+        val text = cleanLyricDisplayText(parsedText).trim()
+        if (text.isEmpty()) continue
+
+        val background = isBackgroundVocalText(text)
+        val displayText = if (background) stripBackgroundParentheses(text) else text
+        val syllables = if (background) {
+            stripBackgroundParenthesesFromSyllables(displayText, parsedSyllables)
+        } else {
+            parsedSyllables
+        }
+
+        var translation = ""
+        if (i < lines.size) {
+            val nextLine = lines[i].trim()
+            if (nextLine.length >= 2 &&
+                nextLine.startsWith("{") &&
+                nextLine.endsWith("}") &&
+                !lrcTimeTagRegex.containsMatchIn(nextLine)
+            ) {
+                val rawTranslation = nextLine.substring(1, nextLine.length - 1).trim()
+                val unquoted = if (rawTranslation.length >= 2 &&
+                    rawTranslation.first() == rawTranslation.last() &&
+                    (rawTranslation.first() == '"' || rawTranslation.first() == '\'')
+                ) {
+                    rawTranslation.substring(1, rawTranslation.length - 1)
+                } else {
+                    rawTranslation
+                }
+                translation = cleanLyricDisplayText(
+                    unquoted
+                        .replace("\\\"", "\"")
+                        .replace("\\\\", "\\")
+                )
                 i++
             }
         }
 
-        i++
+        baseTimes.forEach { baseTime ->
+            result += LrcLine(
+                time = (baseTime + offsetSeconds).coerceAtLeast(0f),
+                text = displayText,
+                translation = if (baseTimes.size == 1) translation else "",
+                syllables = if (AMLL_WORD_LYRICS_ENABLED) syllables else emptyList(),
+                background = background,
+            )
+        }
+        if (baseTimes.size > 1 && translation.isNotBlank()) {
+            val from = result.size - baseTimes.size
+            for (index in from until result.size) {
+                result[index] = result[index].copy(translation = translation)
+            }
+        }
     }
-
+    result.sortBy { it.time }
     return result
 }
 
@@ -331,9 +372,24 @@ fun parseLyricsPayload(payload: LyricsPayload): List<LrcLine> {
                         time = word.startMs / 1000f,
                         text = word.text,
                         endTime = word.endMs.takeIf { it > word.startMs }?.div(1000f),
+                        romanization = cleanLyricDisplayText(word.romanization),
+                        obscene = word.obscene,
+                        ruby = word.ruby.mapNotNull { ruby ->
+                            val rubyText = cleanLyricDisplayText(ruby.text)
+                            if (rubyText.isBlank()) return@mapNotNull null
+                            val rubyStartMs = ruby.startMs.takeIf { it > 0L } ?: word.startMs
+                            val rubyEndMs = ruby.endMs.takeIf { it > rubyStartMs } ?: word.endMs
+                            LrcRuby(
+                                time = rubyStartMs / 1000f,
+                                text = rubyText,
+                                endTime = rubyEndMs.takeIf { it > rubyStartMs }?.div(1000f),
+                            )
+                        },
                     )
                 },
                 endTime = line.endMs.takeIf { it > line.startMs }?.div(1000f),
+                background = line.background,
+                duet = line.duet,
             )
         }
     }
@@ -349,7 +405,7 @@ private fun parseSyllableTimestamps(
     rawText: String,
     fallbackTime: Float,
 ): Pair<String, List<LrcSyllable>> {
-    val matches = syllableTimestampRegex.findAll(rawText).toList()
+    val matches = lrcWordTimeTagRegex.findAll(rawText).toList()
     if (matches.isEmpty()) return rawText to emptyList()
 
     val syllables = mutableListOf<LrcSyllable>()
@@ -362,25 +418,81 @@ private fun parseSyllableTimestamps(
         val textStart = match.range.last + 1
         val textEnd = matches.getOrNull(index + 1)?.range?.first ?: rawText.length
         val syllableText = rawText.substring(textStart, textEnd)
-        if (syllableText.isEmpty()) return@forEachIndexed
-
-        val minutes = match.groupValues[1].toInt()
-        val seconds = match.groupValues[2].toInt()
-        val fractionText = match.groupValues[3]
-        val fraction = if (fractionText.isEmpty()) {
-            0f
-        } else {
-            fractionText.toFloat() / 10f.pow(fractionText.length)
+        val syllableTime = parseLrcTime(
+            match.groupValues[1],
+            match.groupValues[2],
+            match.groupValues[3],
+        )
+        if (syllableText.isEmpty()) {
+            if (index == matches.lastIndex && syllables.isNotEmpty()) {
+                syllables[syllables.lastIndex] = syllables.last().copy(
+                    endTime = syllableTime,
+                )
+            }
+            return@forEachIndexed
         }
-        syllables += LrcSyllable(minutes * 60 + seconds + fraction, syllableText)
+
+        syllables += LrcSyllable(
+            syllableTime,
+            syllableText,
+        )
     }
 
     val displayText = syllables.joinToString(separator = "") { it.text }
     return if (displayText.isBlank()) {
-        rawText.replace(syllableTimestampRegex, "").trim() to emptyList()
+        rawText.replace(lrcWordTimeTagRegex, "").trim() to emptyList()
     } else {
         displayText to syllables
     }
+}
+
+private fun parseLyricSyllables(
+    rawText: String,
+    fallbackTime: Float,
+): Pair<String, List<LrcSyllable>> {
+    val (fallbackText, syllables) = parseSyllableTimestamps(rawText, fallbackTime)
+    if (syllables.isEmpty()) return fallbackText to emptyList()
+    return fallbackText to syllables.mapIndexed { index, syllable ->
+        syllable.copy(
+            endTime = syllable.endTime ?: syllables.getOrNull(index + 1)?.time,
+        )
+    }
+}
+
+private fun parseLrcTime(minutes: String, seconds: String, fraction: String): Float {
+    val fractionSeconds = if (fraction.isEmpty()) {
+        0f
+    } else {
+        fraction.toFloat() / 10f.pow(fraction.length)
+    }
+    return minutes.toInt() * 60f + seconds.toInt() + fractionSeconds
+}
+
+private fun isBackgroundVocalText(text: String): Boolean {
+    val trimmed = text.trim()
+    return trimmed.length >= 2 &&
+        ((trimmed.first() == '(' && trimmed.last() == ')') ||
+            (trimmed.first() == '（' && trimmed.last() == '）'))
+}
+
+private fun stripBackgroundParentheses(text: String): String =
+    text.trim().substring(1, text.trim().length - 1).trim()
+
+private fun stripBackgroundParenthesesFromSyllables(
+    displayText: String,
+    syllables: List<LrcSyllable>,
+): List<LrcSyllable> {
+    if (syllables.isEmpty()) return emptyList()
+    val updated = syllables.toMutableList()
+    val firstText = updated.first().text.trimStart()
+    if (firstText.startsWith("(") || firstText.startsWith("（")) {
+        updated[0] = updated[0].copy(text = firstText.drop(1))
+    }
+    val lastText = updated.last().text.trimEnd()
+    if (lastText.endsWith(")") || lastText.endsWith("）")) {
+        updated[updated.lastIndex] = updated.last().copy(text = lastText.dropLast(1))
+    }
+    return if (updated.joinToString("") { it.text }.trim() == displayText) updated else emptyList()
 }
 
 @OptIn(ExperimentalPermissionsApi::class)

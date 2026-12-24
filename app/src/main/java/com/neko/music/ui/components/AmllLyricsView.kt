@@ -8,11 +8,15 @@ import android.content.SharedPreferences
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,9 +57,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -92,7 +96,12 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** Apple 主题歌词：独立行追赶、字符揭示与长音呼吸。 */
+/**
+ * AMLL 主题歌词：
+ * - 主歌词、对唱左右对齐、多条背景和声并行展示；
+ * - 合声组随主歌词激活而展开，并可在设置中固定排在主歌词下方；
+ * - 逐词扫光、逐词罗马音、注音、长音呼吸、不雅词遮罩与弹簧滚动。
+ */
 @Composable
 fun AmllLyricsView(
     lyrics: List<LrcLine>,
@@ -127,10 +136,17 @@ fun AmllLyricsView(
         lyricHighlightColorFromPrefs(appPrefs, isDarkTheme)
     }
     val lyricTextColor = if (isDarkTheme) Color.White else Color(0xFF111114)
-    val displayLyrics = remember(lyrics) { appleDisplayLyrics(lyrics) }
-    val playhead = remember(lyrics) { mutableFloatStateOf(currentProgressSeconds.value) }
-    var anchorPosition by remember(lyrics) { mutableFloatStateOf(currentProgressSeconds.value) }
-    var anchorRealtime by remember(lyrics) { mutableStateOf(SystemClock.elapsedRealtime()) }
+
+    val document = remember(lyrics, lyricStyle.obsceneMaskMode) {
+        processAmllLyrics(lyrics, lyricStyle.obsceneMaskMode)
+    }
+    val displayGroups = remember(document) {
+        appleDisplayGroups(document.groups)
+    }
+
+    val playhead = remember(document) { mutableFloatStateOf(currentProgressSeconds.value) }
+    var anchorPosition by remember(document) { mutableFloatStateOf(currentProgressSeconds.value) }
+    var anchorRealtime by remember(document) { mutableStateOf(SystemClock.elapsedRealtime()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var foreground by remember(lifecycle) {
         mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
@@ -142,7 +158,6 @@ fun AmllLyricsView(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    // 位置回调只校准时钟，逐帧进度只在当前行的绘制阶段读取。
     LaunchedEffect(currentProgressSeconds, playhead) {
         snapshotFlow { currentProgressSeconds.value }.collect { position ->
             anchorPosition = position
@@ -158,24 +173,27 @@ fun AmllLyricsView(
         while (true) {
             withFrameNanos {
                 playhead.floatValue = anchorPosition +
-                    (SystemClock.elapsedRealtime() - anchorRealtime) / 1000f * playbackSpeed.coerceAtLeast(0f)
+                    (SystemClock.elapsedRealtime() - anchorRealtime) / 1000f *
+                    playbackSpeed.coerceAtLeast(0f)
             }
         }
     }
     val position = remember(playhead, scrubPositionSeconds) {
         derivedStateOf { scrubPositionSeconds ?: playhead.floatValue }
     }
-    val activeIndexes by remember(displayLyrics, position) {
-        derivedStateOf { appleActiveLineIndexes(displayLyrics, position.value) }
+    val activeIndexes by remember(displayGroups, position) {
+        derivedStateOf { amllActiveGroupIndexes(displayGroups, position.value) }
     }
-    val currentIndex = activeIndexes.minOrNull() ?: -1
-    var isUserBrowsing by remember(displayLyrics) { mutableStateOf(false) }
-    var touchHeld by remember(displayLyrics) { mutableStateOf(false) }
-    var browseRevision by remember(displayLyrics) { mutableIntStateOf(0) }
-    var followRevision by remember(displayLyrics) { mutableIntStateOf(0) }
-    var selectedLineIndices by remember(displayLyrics) { mutableStateOf(emptySet<Int>()) }
+    val currentIndex = activeIndexes.maxOrNull() ?: -1
+    var isUserBrowsing by remember(displayGroups) { mutableStateOf(false) }
+    var touchHeld by remember(displayGroups) { mutableStateOf(false) }
+    var browseRevision by remember(displayGroups) { mutableIntStateOf(0) }
+    var followRevision by remember(displayGroups) { mutableIntStateOf(0) }
+    var selectedLineIndices by remember(displayGroups) { mutableStateOf(emptySet<Int>()) }
     val density = LocalDensity.current
-    val motion = remember(displayLyrics, lyricStyle, density) { AppleLyricScrollState(displayLyrics) }
+    val motion = remember(displayGroups, lyricStyle, density) {
+        AppleLyricScrollState(displayGroups)
+    }
     val browsingConnection = remember(motion) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -218,8 +236,12 @@ fun AmllLyricsView(
                     )
                 }
             }
-            displayLyrics.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.no_lyrics), fontSize = 16.sp, color = lyricTextColor.copy(alpha = 0.45f))
+            displayGroups.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    stringResource(R.string.no_lyrics),
+                    fontSize = 16.sp,
+                    color = lyricTextColor.copy(alpha = 0.45f),
+                )
             }
             else -> BoxWithConstraints(Modifier.fillMaxSize()) {
                 val viewportHeightPx = with(density) { maxHeight.toPx() }
@@ -227,24 +249,45 @@ fun AmllLyricsView(
                 val primaryHeightPx = with(density) { (lyricStyle.fontSizeSp * 1.2f).sp.toPx() }
                 val annotationHeightPx = primaryHeightPx * 0.65f + with(density) { 4.dp.toPx() }
                 val stridePx = primaryHeightPx + annotationHeightPx * 2f + lineSpacingPx
-                fun estimatedHeight(index: Int): Float = motion.rowHeights[index]?.toFloat() ?: run {
-                    val line = displayLyrics[index]
-                    if (line.text.isBlank()) with(density) { 48.dp.toPx() } else {
-                        primaryHeightPx +
-                            (if (lyricStyle.showRomanization && line.romanization.isNotBlank()) annotationHeightPx else 0f) +
-                            (if (lyricStyle.showTranslation && line.translation.isNotBlank()) annotationHeightPx else 0f)
-                    }
+
+                fun estimatedLineHeight(line: LrcLine, background: Boolean): Float {
+                    if (line.text.isBlank()) return with(density) { 48.dp.toPx() }
+                    val scale = if (background) 0.7f else 1f
+                    val hasRuby = line.syllables.any { it.ruby.isNotEmpty() }
+                    val hasWordRoman = line.syllables.any { it.romanization.isNotBlank() }
+                    return primaryHeightPx * scale *
+                        (if (hasRuby) 1.45f else 1f) *
+                        (if (hasWordRoman) 1.25f else 1f) +
+                        (if (lyricStyle.showRomanization && line.romanization.isNotBlank()) annotationHeightPx * scale else 0f) +
+                        (if (lyricStyle.showTranslation && line.translation.isNotBlank()) annotationHeightPx * scale else 0f)
                 }
+
+                fun estimatedHeight(index: Int): Float {
+                    val group = displayGroups[index]
+                    if (!group.hasBackgrounds) {
+                        motion.rowHeights[index]?.let { return it.toFloat() }
+                    }
+                    val showBackgrounds = index in activeIndexes ||
+                        index in selectedLineIndices || !isPlaying
+                    val visibleLines = group.linesInVisualOrder(
+                        lyricStyle.backgroundAlwaysBelow
+                    ).filter { !it.background || showBackgrounds }
+                    return (visibleLines.sumOf { line ->
+                        estimatedLineHeight(line, line.background).toDouble()
+                    } + lineSpacingPx.toDouble()).toFloat()
+                }
+
                 val reveal = remember(motion) { Animatable(0f) }
                 LaunchedEffect(motion.positioned, motion) {
-                    if (motion.positioned) reveal.animateTo(1f, spring(dampingRatio = 1f, stiffness = 320f))
+                    if (motion.positioned) {
+                        reveal.animateTo(1f, spring(dampingRatio = 1f, stiffness = 320f))
+                    }
                 }
                 LaunchedEffect(
                     currentIndex, isUserBrowsing, selectedLineIndices, viewportHeightPx,
-                    followRevision, motion, scrubPositionSeconds,
+                    followRevision, motion, scrubPositionSeconds, isPlaying,
                 ) {
                     if (isUserBrowsing || selectedLineIndices.isNotEmpty()) return@LaunchedEffect
-                    // 等待首轮测量后定位，再开始淡入，避免从列表顶部飞到当前句。
                     withFrameNanos { }
                     motion.follow(
                         listState, currentIndex, viewportHeightPx, ::estimatedHeight,
@@ -255,21 +298,25 @@ fun AmllLyricsView(
                 }
                 val flat by animateFloatAsState(
                     if (scrubPositionSeconds != null) 1f else 0f,
-                    tween(180), label = "apple_scrub_flat",
+                    tween(180), label = "amll_scrub_flat",
                 )
                 val visibleItems by remember(listState) {
                     derivedStateOf { listState.layoutInfo.visibleItemsInfo.associateBy { it.index } }
                 }
                 val browsingItems = if (isUserBrowsing) visibleItems else emptyMap()
-                // 扩展实际布局的预绘制区，让下方尚未露出的行先完成各自的延迟追赶。
+
                 Layout(
-                    modifier = Modifier.fillMaxSize().clipToBounds()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clipToBounds()
                         .graphicsLayer { alpha = reveal.value }
                         .softEdgeFade(topFade = 52.dp, bottomFade = 84.dp),
                     content = {
                         LazyColumn(
                             state = listState,
-                            modifier = Modifier.fillMaxSize().nestedScroll(browsingConnection)
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .nestedScroll(browsingConnection)
                                 .pointerInput(motion) {
                                     awaitEachGesture {
                                         awaitFirstDown(false, PointerEventPass.Initial)
@@ -278,162 +325,404 @@ fun AmllLyricsView(
                                             do {
                                                 val event = awaitPointerEvent(PointerEventPass.Initial)
                                             } while (event.changes.any { it.pressed })
-                                        } finally { touchHeld = false }
+                                        } finally {
+                                            touchHeld = false
+                                        }
                                     }
                                 },
                             verticalArrangement = Arrangement.spacedBy(0.dp),
                         ) {
-                            item(key = "apple-lyrics-top") {
+                            item(key = "amll-lyrics-top") {
                                 Spacer(Modifier.height(maxHeight * AppleLyricMotion.FocusPosition))
                             }
-                            itemsIndexed(displayLyrics, key = { index, line -> "${line.time}:$index" }) { index, line ->
+                            itemsIndexed(
+                                displayGroups,
+                                key = { index, group -> "${group.startTime}:$index" },
+                            ) { index, group ->
                                 val selected = index in selectedLineIndices
                                 val isCurrentLine = index in activeIndexes
                                 val focus by animateFloatAsState(
                                     if (selected || isCurrentLine) 1f else 0f,
-                                    tween(AppleLyricMotion.FocusColorDurationMs, easing = AppleLyricsSmoothStepEasing),
-                                    label = "apple_line_focus",
+                                    tween(
+                                        AppleLyricMotion.FocusColorDurationMs,
+                                        easing = AppleLyricsSmoothStepEasing,
+                                    ),
+                                    label = "amll_group_focus",
                                 )
                                 val scale by animateFloatAsState(
-                                    if (lyricStyle.scaleCurrentLine && (selected || index == currentIndex)) {
+                                    if (lyricStyle.scaleCurrentLine &&
+                                        (selected || index == currentIndex)
+                                    ) {
                                         AppleLyricMotion.CurrentLineScale
-                                    } else 1f,
-                                    tween(AppleLyricMotion.ScaleDurationMs, easing = AppleLyricsSpringEasing(AppleLyricMotion.ScaleBounce)),
-                                    label = "apple_line_scale",
+                                    } else {
+                                        1f
+                                    },
+                                    tween(
+                                        AppleLyricMotion.ScaleDurationMs,
+                                        easing = AppleLyricsSpringEasing(AppleLyricMotion.ScaleBounce),
+                                    ),
+                                    label = "amll_group_scale",
                                 )
                                 val distance = if (isUserBrowsing) {
                                     val item = browsingItems[index + 1]
-                                    if (item != null) abs(item.offset + item.size * 0.5f - viewportHeightPx * AppleLyricMotion.FocusPosition) / stridePx
-                                    else abs(index - currentIndex).toFloat()
-                                } else abs(index - currentIndex).toFloat()
+                                    if (item != null) {
+                                        abs(
+                                            item.offset + item.size * 0.5f -
+                                                viewportHeightPx * AppleLyricMotion.FocusPosition
+                                        ) / stridePx
+                                    } else {
+                                        abs(index - currentIndex).toFloat()
+                                    }
+                                } else {
+                                    abs(index - currentIndex).toFloat()
+                                }
                                 val referenceAlpha = appleDistanceOpacity(distance, focus)
-                                // 默认使用参考景深，用户设置相对于默认值调整，避免设置滑块失效。
-                                val customDim = lyricStyle.inactiveAlpha / LyricStylePreferences.DEFAULT_INACTIVE_ALPHA
-                                val rowAlpha = if (selected) 1f else (
-                                    referenceAlpha * (customDim + (1f - customDim) * focus) *
-                                        lyricStyle.activeAlpha / LyricStylePreferences.DEFAULT_ACTIVE_ALPHA
-                                    ).coerceIn(0f, 1f)
+                                val customDim = lyricStyle.inactiveAlpha /
+                                    LyricStylePreferences.DEFAULT_INACTIVE_ALPHA
+                                val hiddenPassed = lyricStyle.hidePassedLines && !isUserBrowsing &&
+                                    index < currentIndex && index !in activeIndexes && !selected
+                                val rowAlpha = if (selected) {
+                                    1f
+                                } else if (hiddenPassed) {
+                                    0f
+                                } else {
+                                    (
+                                        referenceAlpha *
+                                            (customDim + (1f - customDim) * focus) *
+                                            lyricStyle.activeAlpha /
+                                            LyricStylePreferences.DEFAULT_ACTIVE_ALPHA
+                                        ).coerceIn(0f, 1f)
+                                }
                                 val adjacentBlur = when (index) {
                                     motion.focusIndex - 1 -> 2.4f
                                     motion.focusIndex + 1 -> 0.7f
                                     else -> 0f
                                 } * AppleLyricMotion.BlurIntensity * (1f - focus)
                                 val blur by animateFloatAsState(
-                                    if (selected || rowAlpha < AppleLyricMotion.BlurSkipAlpha) 0f
-                                    else max(appleDistanceBlurRadius(distance, focus), adjacentBlur),
-                                    tween(AppleLyricMotion.BlurSmoothDurationMs), label = "apple_line_blur",
+                                    if (selected || rowAlpha < AppleLyricMotion.BlurSkipAlpha) {
+                                        0f
+                                    } else {
+                                        max(appleDistanceBlurRadius(distance, focus), adjacentBlur)
+                                    },
+                                    tween(AppleLyricMotion.BlurSmoothDurationMs),
+                                    label = "amll_group_blur",
                                 )
                                 val quantizedBlur = ((blur * (1f - flat)) * 2f).roundToInt() / 2f
-                                val unplayedAlpha = (appleDistanceOpacity(1f, 0f) / rowAlpha.coerceAtLeast(0.001f)).coerceIn(0f, 1f)
+                                val unplayedAlpha = (
+                                    appleDistanceOpacity(1f, 0f) / rowAlpha.coerceAtLeast(0.001f)
+                                    ).coerceIn(0f, 1f)
+                                val groupEnd = group.effectiveEndTime(displayGroups, index)
+                                val linesInOrder = group.linesInVisualOrder(
+                                    lyricStyle.backgroundAlwaysBelow
+                                )
+
                                 Column(
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier
+                                        .fillMaxWidth()
                                         .onSizeChanged { motion.rowHeights[index] = it.height }
                                         .graphicsLayer {
                                             translationY = motion.offset(index) * (1f - flat)
                                             scaleX = scale + (1f - scale) * flat
                                             scaleY = scaleX
-                                            alpha = rowAlpha + ((if (isCurrentLine) 1f else 0.62f) - rowAlpha) * flat
-                                            transformOrigin = TransformOrigin(if (lyricStyle.centerText) 0.5f else 0f, 0f)
+                                            alpha = rowAlpha +
+                                                ((if (isCurrentLine) 1f else 0.62f) - rowAlpha) * flat
+                                            transformOrigin = TransformOrigin(
+                                                when {
+                                                    group.hasDuet -> 1f
+                                                    lyricStyle.centerText -> 0.5f
+                                                    else -> 0f
+                                                },
+                                                0f,
+                                            )
                                         }
                                         .drawBehind {
-                                            if (selected) drawRoundRect(highlightColor.copy(alpha = 0.12f), cornerRadius = CornerRadius(14.dp.toPx()))
+                                            if (selected) {
+                                                drawRoundRect(
+                                                    highlightColor.copy(alpha = 0.12f),
+                                                    cornerRadius = CornerRadius(14.dp.toPx()),
+                                                )
+                                            }
                                         }
                                         .combinedClickable(
-                                            interactionSource = remember { MutableInteractionSource() }, indication = null,
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
                                             onClick = {
                                                 if (selectedLineIndices.isNotEmpty()) {
-                                                    if (line.text.isNotBlank()) selectedLineIndices =
-                                                        if (selected) selectedLineIndices - index else selectedLineIndices + index
-                                                } else if (line.text.isNotBlank()) {
+                                                    if (!group.isInterlude) {
+                                                        selectedLineIndices = if (selected) {
+                                                            selectedLineIndices - index
+                                                        } else {
+                                                            selectedLineIndices + index
+                                                        }
+                                                    }
+                                                } else if (!group.isInterlude) {
                                                     isUserBrowsing = false
                                                     followRevision++
-                                                    onLineClick(line.time)
+                                                    onLineClick(group.main.time)
                                                 }
                                             },
                                             onLongClick = {
-                                                if (line.text.isNotBlank()) {
-                                                    selectedLineIndices = if (selected) selectedLineIndices - index else selectedLineIndices + index
+                                                if (!group.isInterlude) {
+                                                    selectedLineIndices = if (selected) {
+                                                        selectedLineIndices - index
+                                                    } else {
+                                                        selectedLineIndices + index
+                                                    }
                                                 }
                                             },
                                         )
                                         .padding(horizontal = 32.dp),
-                                    horizontalAlignment = if (lyricStyle.centerText) Alignment.CenterHorizontally else Alignment.Start,
-                                ) {
-                                    val endTime = appleLineEndTime(displayLyrics, index)
-                                    if (line.text.isBlank()) {
-                                        InstrumentalDots(line, endTime, position, isCurrentLine, highlightColor)
+                                    horizontalAlignment = if (lyricStyle.centerText) {
+                                        Alignment.CenterHorizontally
                                     } else {
-                                        AppleKaraokeText(
-                                            line = line, playheadSeconds = { position.value }, lineEndTime = endTime,
-                                            timed = lyricStyle.karaokeEnabled && (isCurrentLine || focus > 0.001f),
-                                            baseColor = lyricTextColor, highlightColor = highlightColor,
-                                            fontSize = lyricStyle.fontSizeSp.sp, lineHeight = (lyricStyle.fontSizeSp * 1.2f).sp,
-                                            glowEnabled = lyricStyle.glowEnabled, centerText = lyricStyle.centerText,
-                                            timingStrength = if (isCurrentLine) 1f else focus,
-                                            unplayedAlpha = unplayedAlpha + (appleDistanceOpacity(1f, 0f) - unplayedAlpha) * flat,
-                                            softBlurDp = quantizedBlur,
+                                        Alignment.Start
+                                    },
+                                ) {
+                                    if (group.isInterlude) {
+                                        InstrumentalDots(
+                                            line = group.main,
+                                            endTime = groupEnd,
+                                            playhead = position,
+                                            active = isCurrentLine,
+                                            color = highlightColor,
                                         )
-                                    }
-                                    val annotationSize = (lyricStyle.fontSizeSp * 0.65f).sp
-                                    if (lyricStyle.showRomanization && line.romanization.isNotBlank()) {
-                                        Text(line.romanization, fontSize = annotationSize, lineHeight = annotationSize * 1.2f,
-                                            fontFamily = FontFamily.Default, fontWeight = FontWeight.Black,
-                                            color = lyricTextColor.copy(alpha = 0.9f),
-                                            textAlign = if (lyricStyle.centerText) TextAlign.Center else TextAlign.Start,
-                                            modifier = Modifier.fillMaxWidth().blur(quantizedBlur.dp).padding(top = 4.dp))
-                                    }
-                                    if (lyricStyle.showTranslation && line.translation.isNotBlank()) {
-                                        Text(line.translation, fontSize = annotationSize, lineHeight = annotationSize * 1.2f,
-                                            fontFamily = FontFamily.Default, fontWeight = FontWeight.Black,
-                                            color = lyricTextColor.copy(alpha = 0.9f),
-                                            textAlign = if (lyricStyle.centerText) TextAlign.Center else TextAlign.Start,
-                                            modifier = Modifier.fillMaxWidth().blur(quantizedBlur.dp).padding(top = 4.dp))
+                                    } else {
+                                        linesInOrder.forEachIndexed { lineIndex, line ->
+                                            val isBackground = line.background
+                                            val isLast = lineIndex == linesInOrder.lastIndex
+                                            val showBackgrounds =
+                                                isCurrentLine || selected || !isPlaying
+                                            if (isBackground) {
+                                                AnimatedVisibility(
+                                                    visible = showBackgrounds,
+                                                    enter = fadeIn(tween(220)) +
+                                                        expandVertically(tween(260)),
+                                                    exit = fadeOut(tween(180)) +
+                                                        shrinkVertically(tween(220)),
+                                                ) {
+                                                    AmllLyricLineBlock(
+                                                        line = line,
+                                                        isBackground = true,
+                                                        isLast = isLast,
+                                                        groupMainDuet = group.main.duet,
+                                                        reserveDuetMargin = document.hasDuet,
+                                                        groupEnd = groupEnd,
+                                                        position = position,
+                                                        style = lyricStyle,
+                                                        textColor = lyricTextColor,
+                                                        highlightColor = highlightColor,
+                                                        isCurrentLine = isCurrentLine,
+                                                        focus = focus,
+                                                        quantizedBlur = quantizedBlur,
+                                                        unplayedAlpha = unplayedAlpha,
+                                                        flat = flat,
+                                                    )
+                                                }
+                                            } else {
+                                                AmllLyricLineBlock(
+                                                    line = line,
+                                                    isBackground = false,
+                                                    isLast = isLast,
+                                                    groupMainDuet = group.main.duet,
+                                                    reserveDuetMargin = document.hasDuet,
+                                                    groupEnd = groupEnd,
+                                                    position = position,
+                                                    style = lyricStyle,
+                                                    textColor = lyricTextColor,
+                                                    highlightColor = highlightColor,
+                                                    isCurrentLine = isCurrentLine,
+                                                    focus = focus,
+                                                    quantizedBlur = quantizedBlur,
+                                                    unplayedAlpha = unplayedAlpha,
+                                                    flat = flat,
+                                                )
+                                            }
+                                        }
                                     }
                                 }
-                                if (index < displayLyrics.lastIndex) {
-                                    Spacer(Modifier.height(if (line.text.isBlank()) 8.dp else lyricStyle.lineSpacingDp.dp))
+                                if (index < displayGroups.lastIndex) {
+                                    Spacer(
+                                        Modifier.height(
+                                            if (group.isInterlude) 8.dp else lyricStyle.lineSpacingDp.dp
+                                        )
+                                    )
                                 }
                             }
-                            item(key = "apple-lyrics-bottom") {
-                                Spacer(Modifier.height(maxHeight * (1f - AppleLyricMotion.FocusPosition) + with(density) { (stridePx * 4f).toDp() }))
+                            item(key = "amll-lyrics-bottom") {
+                                Spacer(
+                                    Modifier.height(
+                                        maxHeight * (1f - AppleLyricMotion.FocusPosition) +
+                                            with(density) { (stridePx * 4f).toDp() }
+                                    )
+                                )
                             }
                         }
                     },
                 ) { measurables, constraints ->
-                    val expanded = (constraints.maxHeight.toLong() + (stridePx * 4f).roundToInt()).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-                    val list = measurables.single().measure(constraints.copy(minHeight = expanded, maxHeight = expanded))
-                    layout(constraints.maxWidth, constraints.maxHeight) { list.placeRelative(0, 0) }
+                    val expanded = (
+                        constraints.maxHeight.toLong() + (stridePx * 4f).roundToInt()
+                        ).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                    val list = measurables.single().measure(
+                        constraints.copy(minHeight = expanded, maxHeight = expanded)
+                    )
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        list.placeRelative(0, 0)
+                    }
                 }
             }
         }
         if (selectedLineIndices.isNotEmpty()) {
-            val selectedText = selectedLineIndices.sorted().mapNotNull(displayLyrics::getOrNull).flatMap { line ->
-                buildList {
-                    if (line.text.isNotBlank()) add(line.text)
-                    if (lyricStyle.showRomanization && line.romanization.isNotBlank()) add(line.romanization)
-                    if (lyricStyle.showTranslation && line.translation.isNotBlank()) add(line.translation)
-                }
-            }.joinToString("\n")
+            val selectedText = selectedLineIndices.sorted()
+                .mapNotNull(displayGroups::getOrNull)
+                .flatMap { group ->
+                    buildList {
+                        group.linesInVisualOrder(lyricStyle.backgroundAlwaysBelow).forEach { line ->
+                            if (line.text.isNotBlank()) add(line.text)
+                            if (lyricStyle.showTranslation && line.translation.isNotBlank()) {
+                                add(line.translation)
+                            }
+                            if (lyricStyle.showRomanization && line.romanization.isNotBlank()) {
+                                add(line.romanization)
+                            }
+                        }
+                    }
+                }.joinToString("\n")
             LyricSelectionToolbar(
-                selectedCount = selectedLineIndices.size, isDarkTheme = isDarkTheme, accentColor = highlightColor,
+                selectedCount = selectedLineIndices.size,
+                isDarkTheme = isDarkTheme,
+                accentColor = highlightColor,
                 onCopy = {
                     if (selectedText.isNotBlank()) {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.player_tab_lyrics), selectedText))
-                        Toast.makeText(context, R.string.lyric_selection_copied, Toast.LENGTH_SHORT).show()
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                            as ClipboardManager
+                        clipboard.setPrimaryClip(
+                            ClipData.newPlainText(
+                                context.getString(R.string.player_tab_lyrics),
+                                selectedText,
+                            )
+                        )
+                        Toast.makeText(context, R.string.lyric_selection_copied, Toast.LENGTH_SHORT)
+                            .show()
                     }
                     selectedLineIndices = emptySet()
                 },
                 onShare = {
-                    if (selectedText.isNotBlank()) context.startActivity(Intent.createChooser(
-                        Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, selectedText) },
-                        context.getString(R.string.lyric_selection_share),
-                    ))
+                    if (selectedText.isNotBlank()) {
+                        context.startActivity(
+                            Intent.createChooser(
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, selectedText)
+                                },
+                                context.getString(R.string.lyric_selection_share),
+                            )
+                        )
+                    }
                     selectedLineIndices = emptySet()
                 },
                 onCancel = { selectedLineIndices = emptySet() },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 18.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun AmllLyricLineBlock(
+    line: LrcLine,
+    isBackground: Boolean,
+    isLast: Boolean,
+    groupMainDuet: Boolean,
+    reserveDuetMargin: Boolean,
+    groupEnd: Float,
+    position: State<Float>,
+    style: LyricStyleSettings,
+    textColor: Color,
+    highlightColor: Color,
+    isCurrentLine: Boolean,
+    focus: Float,
+    quantizedBlur: Float,
+    unplayedAlpha: Float,
+    flat: Float,
+) {
+    val lineActive = if (isBackground) {
+        isCurrentLine || focus > 0.001f
+    } else {
+        isCurrentLine
+    }
+    val lineTimed = style.karaokeEnabled && (lineActive || focus > 0.001f)
+    val isDuet = line.duet || (isBackground && groupMainDuet)
+    val rowFontSize = style.fontSizeSp * if (isBackground) 0.7f else 1f
+    val annotationSize = rowFontSize * 0.65f
+    val annotationAlign = when {
+        isDuet -> TextAlign.End
+        style.centerText -> TextAlign.Center
+        else -> TextAlign.Start
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val duetInset = if (reserveDuetMargin) maxWidth * 0.15f else 0.dp
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = if (isDuet) duetInset else 0.dp,
+                    end = if (reserveDuetMargin && !isDuet) duetInset else 0.dp,
+                )
+        ) {
+            AppleKaraokeText(
+                line = line,
+                playheadSeconds = { position.value },
+                lineEndTime = groupEnd,
+                timed = lineTimed,
+                baseColor = textColor,
+                highlightColor = highlightColor,
+                fontSize = rowFontSize.sp,
+                lineHeight = (rowFontSize * 1.2f).sp,
+                glowEnabled = style.glowEnabled,
+                centerText = !isDuet && style.centerText,
+                rtlAlign = isDuet,
+                timingStrength = if (isCurrentLine) 1f else focus,
+                unplayedAlpha = unplayedAlpha +
+                    (appleDistanceOpacity(1f, 0f) - unplayedAlpha) * flat,
+                softBlurDp = quantizedBlur,
+                wordFadeWidth = style.wordFadeWidth,
+                showWordAnnotations = style.showRomanization,
+            )
+            if (style.showTranslation && line.translation.isNotBlank()) {
+                Text(
+                    line.translation,
+                    fontSize = annotationSize.sp,
+                    lineHeight = (annotationSize * 1.2f).sp,
+                    fontFamily = FontFamily.Default,
+                    fontWeight = FontWeight.Black,
+                    color = textColor.copy(alpha = 0.9f),
+                    textAlign = annotationAlign,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .blur(quantizedBlur.dp)
+                        .padding(top = 4.dp),
+                )
+            }
+            if (style.showRomanization && line.romanization.isNotBlank()) {
+                Text(
+                    line.romanization,
+                    fontSize = annotationSize.sp,
+                    lineHeight = (annotationSize * 1.2f).sp,
+                    fontFamily = FontFamily.Default,
+                    fontWeight = FontWeight.Black,
+                    color = textColor.copy(alpha = 0.9f),
+                    textAlign = annotationAlign,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .blur(quantizedBlur.dp)
+                        .padding(top = 4.dp),
+                )
+            }
+            if (!isLast) {
+                Spacer(Modifier.height(if (isBackground) 4.dp else 8.dp))
+            }
         }
     }
 }
@@ -525,8 +814,7 @@ private fun InstrumentalDots(
     active: Boolean,
     color: Color,
 ) {
-    // 空间在排版时预留，播放进入间奏时只更新绘制，不插入或移除列表项。
-    Canvas(Modifier.fillMaxWidth(0.28f).height(48.dp)) {
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth(0.28f).height(48.dp)) {
         if (!active) return@Canvas
         val now = playhead.value
         val remaining = endTime - now
@@ -536,7 +824,9 @@ private fun InstrumentalDots(
         val radius = 5.dp.toPx()
         val breathe = 1f + sin(elapsed / 1.5f * 2f * Math.PI.toFloat()) * 0.05f
         repeat(3) { index ->
-            val progress = ((elapsed - duration * index / 3f) / (duration / 3f)).coerceIn(0.25f, 1f)
+            val progress = (
+                (elapsed - duration * index / 3f) / (duration / 3f)
+                ).coerceIn(0.25f, 1f)
             drawCircle(
                 color.copy(alpha = progress * (remaining / 0.375f).coerceIn(0f, 1f)),
                 radius * breathe * if (index == 2) 1f + progress * 0.18f else 1f,

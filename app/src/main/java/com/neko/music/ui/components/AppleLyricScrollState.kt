@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.neko.music.ui.screens.LrcLine
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -19,13 +18,13 @@ import kotlin.math.roundToInt
 
 // 每行独立追赶列表滚动，保留换行被打断时的实际位移。
 @Stable
-internal class AppleLyricScrollState(private val lines: List<LrcLine>) {
+internal class AppleLyricScrollState(private val groups: List<AmllLyricGroup>) {
     var focusIndex by mutableIntStateOf(-1)
         private set
     var positioned by mutableStateOf(false)
         private set
     val rowHeights = mutableMapOf<Int, Int>()
-    private val rowProgress = List(lines.size) { Animatable(1f) }
+    private val rowProgress = List(groups.size) { Animatable(1f) }
     private val scrollProgress = Animatable(1f)
     private var distance by mutableStateOf(0f)
     private var initialOffsets by mutableStateOf<Map<Int, Float>>(emptyMap())
@@ -60,7 +59,7 @@ internal class AppleLyricScrollState(private val lines: List<LrcLine>) {
         playheadSeconds: Float,
         forcePosition: Boolean = false,
     ) {
-        if (nextIndex !in lines.indices) {
+        if (nextIndex !in groups.indices) {
             clear(-1)
             listState.scrollToItem(0)
             positioned = true
@@ -82,8 +81,8 @@ internal class AppleLyricScrollState(private val lines: List<LrcLine>) {
             return
         }
         val speed = playbackSpeed.coerceAtLeast(0.01f)
-        val remainingMs = lines.getOrNull(nextIndex + 1)?.let {
-            max((it.time - playheadSeconds) * 1000f / speed, 0f)
+        val remainingMs = groups.getOrNull(nextIndex + 1)?.let {
+            max((it.startTime - playheadSeconds) * 1000f / speed, 0f)
         }
         val duration = if (remainingMs == null) {
             AppleLyricMotion.CascadeDurationMs
@@ -96,7 +95,7 @@ internal class AppleLyricScrollState(private val lines: List<LrcLine>) {
         val adjacentForward = previousIndex < nextIndex &&
             (nextIndex - previousIndex == 1 ||
                 (previousIndex >= 0 && (previousIndex until nextIndex).all {
-                    lines[it + 1].time - lines[it].time <= 0.28f
+                    groups[it + 1].startTime - groups[it].startTime <= 0.28f
                 }))
         if (duration <= 0f || targetItem == null || !adjacentForward) {
             focusExpansion = expansion
@@ -115,10 +114,10 @@ internal class AppleLyricScrollState(private val lines: List<LrcLine>) {
             return
         }
         val visibleIndexes = listState.layoutInfo.visibleItemsInfo.mapNotNull {
-            (it.index - 1).takeIf(lines.indices::contains)
+            (it.index - 1).takeIf(groups.indices::contains)
         }
         val first = min(visibleIndexes.minOrNull() ?: nextIndex, max(nextIndex - 1, 0))
-        val last = min((visibleIndexes.maxOrNull() ?: nextIndex) + 4, lines.lastIndex)
+        val last = min((visibleIndexes.maxOrNull() ?: nextIndex) + 4, groups.lastIndex)
         val moving = first..last
         val carried = moving.associateWith(::offset)
         focusExpansion = expansion

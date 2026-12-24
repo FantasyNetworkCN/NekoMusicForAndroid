@@ -55,9 +55,10 @@ internal fun buildKaraokeSyllableTimings(
     var searchFrom = 0
     return line.syllables.mapIndexedNotNull { index, syllable ->
         if (syllable.text.isEmpty()) return@mapIndexedNotNull null
-        val startChar = line.text.indexOf(syllable.text, searchFrom)
+        val needle = if (syllable.text.isBlank()) syllable.text else syllable.text.trim()
+        val startChar = line.text.indexOf(needle, searchFrom)
         if (startChar < 0) return@mapIndexedNotNull null
-        val endChar = startChar + syllable.text.length
+        val endChar = startChar + needle.length
         searchFrom = endChar
         val start = max(line.time, syllable.time)
         KaraokeSyllableTiming(
@@ -225,45 +226,6 @@ internal fun appleDistanceOpacity(distance: Float, focus: Float): Float {
 internal fun appleDistanceBlurRadius(distance: Float, focus: Float): Float =
     min(max(distance - 1.35f, 0f) * 3.1f, 10f) * AppleLyricMotion.BlurIntensity *
         AppleLyricMotion.DistanceBlurScale * (1f - focus)
-
-internal fun appleLineEndTime(lines: List<LrcLine>, index: Int): Float {
-    val line = lines[index]
-    return line.endTime ?: line.syllables.maxOfOrNull { it.endTime ?: it.time }
-        ?.takeIf { it > line.time }
-        ?: lines.getOrNull(index + 1)?.time
-        ?: (line.time + 4f)
-}
-
-internal fun appleDisplayLyrics(lines: List<LrcLine>): List<LrcLine> = buildList {
-    lines.forEachIndexed { index, line ->
-        val previous = lines.getOrNull(index - 1)
-        val previousEnd = previous?.let {
-            it.endTime ?: it.syllables.maxOfOrNull { syllable -> syllable.endTime ?: syllable.time }
-                ?.takeIf { end -> end > it.time }
-        } ?: if (index == 0) 0f else line.time
-        val countdownEnd = line.time - 0.25f
-        if (countdownEnd - previousEnd >= 4f && previous?.text?.isBlank() != true) {
-            add(LrcLine(previousEnd, "", endTime = countdownEnd))
-        }
-        add(line)
-    }
-}
-
-internal fun appleActiveLineIndexes(lines: List<LrcLine>, positionSeconds: Float): Set<Int> {
-    val latest = lines.indexOfLast { (it.syllables.minOfOrNull { word -> word.time } ?: it.time) <= positionSeconds }
-    if (latest < 0) return emptySet()
-    if (lines[latest].text.isBlank()) return setOf(latest)
-    return buildSet {
-        for (index in 0..latest) {
-            val line = lines[index]
-            if (line.text.isNotBlank() && line.syllables.isNotEmpty() &&
-                appleLineEndTime(lines, index) > positionSeconds
-            ) add(index)
-        }
-        // 普通 LRC 没有逐字结束事件，保持最后一句聚焦直到下一句接管。
-        if (isEmpty()) add(latest)
-    }
-}
 
 internal fun lyricSmootherStep(value: Float): Float {
     val p = value.coerceIn(0f, 1f)

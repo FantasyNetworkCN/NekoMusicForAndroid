@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -65,6 +66,7 @@ import com.neko.music.R
 import com.neko.music.config.AppConfig
 import com.neko.music.data.manager.AppBackgroundKind
 import com.neko.music.ui.components.AppPageBackgroundImage
+import com.neko.music.ui.components.AmllObsceneMaskMode
 import com.neko.music.ui.components.LiquidGlassSwitch
 import com.neko.music.ui.components.LyricStylePreferences
 import com.neko.music.ui.components.LyricStyleSettings
@@ -288,6 +290,26 @@ fun LyricsPersonalizationScreen(
                                 updateStyle { it.copy(showRomanization = checked) }
                             },
                         )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
+                        LyricSwitchSetting(
+                            title = stringResource(R.string.lyrics_style_background_below),
+                            subtitle = stringResource(R.string.lyrics_style_background_below_subtitle),
+                            checked = style.backgroundAlwaysBelow,
+                            isDarkChrome = isDarkChrome,
+                            onCheckedChange = { checked ->
+                                updateStyle { it.copy(backgroundAlwaysBelow = checked) }
+                            },
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
+                        LyricSwitchSetting(
+                            title = stringResource(R.string.lyrics_style_hide_passed),
+                            subtitle = stringResource(R.string.lyrics_style_hide_passed_subtitle),
+                            checked = style.hidePassedLines,
+                            isDarkChrome = isDarkChrome,
+                            onCheckedChange = { checked ->
+                                updateStyle { it.copy(hidePassedLines = checked) }
+                            },
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -313,6 +335,27 @@ fun LyricsPersonalizationScreen(
                             isDarkChrome = isDarkChrome,
                             onCheckedChange = { checked ->
                                 updateStyle { it.copy(glowEnabled = checked) }
+                            },
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
+                        LyricSliderSetting(
+                            title = stringResource(R.string.lyrics_style_word_fade_width),
+                            valueText = "${(style.wordFadeWidth * 100).roundToInt()}%",
+                            value = style.wordFadeWidth,
+                            valueRange = LyricStylePreferences.WORD_FADE_WIDTH_MIN..LyricStylePreferences.WORD_FADE_WIDTH_MAX,
+                            isDarkChrome = isDarkChrome,
+                            onValueChange = { value ->
+                                updateStyle { it.copy(wordFadeWidth = value) }
+                            },
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
+                        LyricMaskSetting(
+                            title = stringResource(R.string.lyrics_style_obscene_mask),
+                            subtitle = stringResource(R.string.lyrics_style_obscene_mask_subtitle),
+                            selected = style.obsceneMaskMode,
+                            isDarkChrome = isDarkChrome,
+                            onSelect = { mode ->
+                                updateStyle { it.copy(obsceneMaskMode = mode) }
                             },
                         )
                         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
@@ -609,9 +652,18 @@ private fun LyricStylePreview(
                 androidx.compose.ui.text.TextStyle.Default
             },
         )
-        if (style.showRomanization) {
+        Text(
+            text = stringResource(R.string.lyrics_style_preview_harmony),
+            fontSize = (previewFontSize.value * 0.7f).sp,
+            lineHeight = (previewLineHeight.value * 0.7f).sp,
+            fontWeight = FontWeight.Bold,
+            color = baseColor.copy(alpha = 0.68f),
+            textAlign = if (style.centerText) TextAlign.Center else TextAlign.Start,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (style.showTranslation) {
             Text(
-                text = stringResource(R.string.lyrics_style_preview_romanization),
+                text = stringResource(R.string.lyrics_style_preview_translation),
                 fontSize = (previewFontSize.value * 0.61f).sp,
                 lineHeight = (previewLineHeight.value * 0.61f).sp,
                 fontWeight = FontWeight.Bold,
@@ -620,9 +672,9 @@ private fun LyricStylePreview(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        if (style.showTranslation) {
+        if (style.showRomanization) {
             Text(
-                text = stringResource(R.string.lyrics_style_preview_translation),
+                text = stringResource(R.string.lyrics_style_preview_romanization),
                 fontSize = (previewFontSize.value * 0.61f).sp,
                 lineHeight = (previewLineHeight.value * 0.61f).sp,
                 fontWeight = FontWeight.Bold,
@@ -719,6 +771,76 @@ private fun LyricSwitchSetting(
             onCheckedChange = onCheckedChange,
             isDarkChrome = isDarkChrome,
         )
+    }
+}
+
+@Composable
+private fun LyricMaskSetting(
+    title: String,
+    subtitle: String,
+    selected: AmllObsceneMaskMode,
+    isDarkChrome: Boolean,
+    onSelect: (AmllObsceneMaskMode) -> Unit,
+) {
+    val options = listOf(
+        AmllObsceneMaskMode.Disabled to stringResource(R.string.lyrics_style_obscene_mask_off),
+        AmllObsceneMaskMode.Partial to stringResource(R.string.lyrics_style_obscene_mask_partial),
+        AmllObsceneMaskMode.Full to stringResource(R.string.lyrics_style_obscene_mask_full),
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = title,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            color = if (isDarkChrome) Color(0xFFF0F0F5) else MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = subtitle,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+            color = if (isDarkChrome) Color(0xFFB8B8D1) else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { (mode, label) ->
+                val isSelected = selected == mode
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (isSelected) {
+                                if (isDarkChrome) Color.White.copy(alpha = 0.16f) else Color(0x1A000000)
+                            } else {
+                                if (isDarkChrome) Color.White.copy(alpha = 0.06f) else Color(0x0D000000)
+                            }
+                        )
+                        .clickable { onSelect(mode) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 13.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isDarkChrome) {
+                            if (isSelected) Color.White else Color(0xFFB8B8D1)
+                        } else {
+                            if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
     }
 }
 

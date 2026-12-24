@@ -15,6 +15,10 @@ data class LyricStyleSettings(
     val centerText: Boolean,
     val showTranslation: Boolean,
     val showRomanization: Boolean,
+    val wordFadeWidth: Float,
+    val hidePassedLines: Boolean,
+    val backgroundAlwaysBelow: Boolean,
+    val obsceneMaskMode: AmllObsceneMaskMode,
 ) {
     fun resolvedFontSizeSp(isWideLayout: Boolean): Float =
         if (fontSizeSp > 0f) fontSizeSp else 34f
@@ -29,6 +33,8 @@ object LyricStylePreferences {
     const val ACTIVE_ALPHA_MAX = 1.00f
     const val INACTIVE_ALPHA_MIN = 0.08f
     const val INACTIVE_ALPHA_MAX = 0.50f
+    const val WORD_FADE_WIDTH_MIN = 0.1f
+    const val WORD_FADE_WIDTH_MAX = 1.0f
 
     const val DEFAULT_FONT_SIZE = 0f
     const val DEFAULT_LINE_SPACING = 28f
@@ -41,6 +47,10 @@ object LyricStylePreferences {
     const val DEFAULT_CENTER_TEXT = false
     const val DEFAULT_SHOW_TRANSLATION = true
     const val DEFAULT_SHOW_ROMANIZATION = true
+    const val DEFAULT_WORD_FADE_WIDTH = 0.5f
+    const val DEFAULT_HIDE_PASSED_LINES = false
+    const val DEFAULT_BACKGROUND_ALWAYS_BELOW = false
+    val DEFAULT_OBSCENE_MASK_MODE = AmllObsceneMaskMode.Disabled
 
     val keys: Set<String> = setOf(
         AppConfig.PrefConfig.KEY_LYRIC_HIGHLIGHT_COLOR,
@@ -55,6 +65,10 @@ object LyricStylePreferences {
         AppConfig.PrefConfig.KEY_LYRIC_CENTER_TEXT,
         AppConfig.PrefConfig.KEY_LYRIC_SHOW_TRANSLATION,
         AppConfig.PrefConfig.KEY_LYRIC_SHOW_ROMANIZATION,
+        AppConfig.PrefConfig.KEY_LYRIC_WORD_FADE_WIDTH,
+        AppConfig.PrefConfig.KEY_LYRIC_HIDE_PASSED_LINES,
+        AppConfig.PrefConfig.KEY_LYRIC_BACKGROUND_ALWAYS_BELOW,
+        AppConfig.PrefConfig.KEY_LYRIC_OBSCENE_MASK_MODE,
     )
 
     fun load(prefs: SharedPreferences, isWideLayout: Boolean): LyricStyleSettings {
@@ -108,6 +122,24 @@ object LyricStylePreferences {
                 AppConfig.PrefConfig.KEY_LYRIC_SHOW_ROMANIZATION,
                 DEFAULT_SHOW_ROMANIZATION,
             ),
+            wordFadeWidth = prefs.getFloat(
+                AppConfig.PrefConfig.KEY_LYRIC_WORD_FADE_WIDTH,
+                DEFAULT_WORD_FADE_WIDTH,
+            ).coerceIn(WORD_FADE_WIDTH_MIN, WORD_FADE_WIDTH_MAX),
+            hidePassedLines = prefs.getBoolean(
+                AppConfig.PrefConfig.KEY_LYRIC_HIDE_PASSED_LINES,
+                DEFAULT_HIDE_PASSED_LINES,
+            ),
+            backgroundAlwaysBelow = prefs.getBoolean(
+                AppConfig.PrefConfig.KEY_LYRIC_BACKGROUND_ALWAYS_BELOW,
+                DEFAULT_BACKGROUND_ALWAYS_BELOW,
+            ),
+            obsceneMaskMode = AmllObsceneMaskMode.fromPrefValue(
+                prefs.getInt(
+                    AppConfig.PrefConfig.KEY_LYRIC_OBSCENE_MASK_MODE,
+                    DEFAULT_OBSCENE_MASK_MODE.prefValue,
+                )
+            ),
         )
     }
 
@@ -124,6 +156,13 @@ object LyricStylePreferences {
             .putBoolean(AppConfig.PrefConfig.KEY_LYRIC_CENTER_TEXT, settings.centerText)
             .putBoolean(AppConfig.PrefConfig.KEY_LYRIC_SHOW_TRANSLATION, settings.showTranslation)
             .putBoolean(AppConfig.PrefConfig.KEY_LYRIC_SHOW_ROMANIZATION, settings.showRomanization)
+            .putFloat(AppConfig.PrefConfig.KEY_LYRIC_WORD_FADE_WIDTH, settings.wordFadeWidth)
+            .putBoolean(AppConfig.PrefConfig.KEY_LYRIC_HIDE_PASSED_LINES, settings.hidePassedLines)
+            .putBoolean(
+                AppConfig.PrefConfig.KEY_LYRIC_BACKGROUND_ALWAYS_BELOW,
+                settings.backgroundAlwaysBelow,
+            )
+            .putInt(AppConfig.PrefConfig.KEY_LYRIC_OBSCENE_MASK_MODE, settings.obsceneMaskMode.prefValue)
             .apply()
     }
 
@@ -140,6 +179,10 @@ object LyricStylePreferences {
             .remove(AppConfig.PrefConfig.KEY_LYRIC_CENTER_TEXT)
             .remove(AppConfig.PrefConfig.KEY_LYRIC_SHOW_TRANSLATION)
             .remove(AppConfig.PrefConfig.KEY_LYRIC_SHOW_ROMANIZATION)
+            .remove(AppConfig.PrefConfig.KEY_LYRIC_WORD_FADE_WIDTH)
+            .remove(AppConfig.PrefConfig.KEY_LYRIC_HIDE_PASSED_LINES)
+            .remove(AppConfig.PrefConfig.KEY_LYRIC_BACKGROUND_ALWAYS_BELOW)
+            .remove(AppConfig.PrefConfig.KEY_LYRIC_OBSCENE_MASK_MODE)
             .apply()
         return load(prefs, isWideLayout)
     }

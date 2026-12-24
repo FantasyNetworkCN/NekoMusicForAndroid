@@ -7,6 +7,7 @@ import com.neko.music.data.model.BatchSearchRequest
 import com.neko.music.data.model.LyricsPayload
 import com.neko.music.data.model.Music
 import com.neko.music.data.model.RichLyricLine
+import com.neko.music.data.model.RichLyricRuby
 import com.neko.music.data.model.RichLyricWord
 import com.neko.music.data.model.SearchItem
 import com.neko.music.data.model.SearchRequest
@@ -610,22 +611,34 @@ class MusicApi(private val context: Context) {
             val rows = root["lines"] as? JsonArray ?: return emptyList()
             rows.mapNotNull { rowElement ->
                 val row = rowElement as? JsonObject ?: return@mapNotNull null
-                val text = jsonLyricText(row["text"])
+                val text = jsonFirstText(row, "text", "word")
                 val words = (row["words"] as? JsonArray).orEmpty().mapNotNull { wordElement ->
                     val word = wordElement as? JsonObject ?: return@mapNotNull null
+                    val ruby = (word["ruby"] as? JsonArray).orEmpty().mapNotNull { rubyElement ->
+                        val rubyRow = rubyElement as? JsonObject ?: return@mapNotNull null
+                        RichLyricRuby(
+                            startMs = jsonFirstLong(rubyRow, "startMs", "startTime"),
+                            endMs = jsonFirstLong(rubyRow, "endMs", "endTime"),
+                            text = jsonFirstText(rubyRow, "text", "word"),
+                        )
+                    }
                     RichLyricWord(
-                        startMs = jsonLong(word["startMs"]),
-                        endMs = jsonLong(word["endMs"]),
-                        text = jsonLyricText(word["text"]),
+                        startMs = jsonFirstLong(word, "startMs", "startTime"),
+                        endMs = jsonFirstLong(word, "endMs", "endTime"),
+                        text = jsonFirstText(word, "text", "word"),
+                        romanization = jsonFirstText(word, "romanWord", "romanization"),
+                        obscene = jsonFirstBoolean(word, "obscene"),
+                        ruby = ruby,
                     )
                 }
                 RichLyricLine(
-                    startMs = jsonLong(row["startMs"]),
-                    endMs = jsonLong(row["endMs"]),
+                    startMs = jsonFirstLong(row, "startMs", "startTime"),
+                    endMs = jsonFirstLong(row, "endMs", "endTime"),
                     text = text,
-                    translation = jsonLyricText(row["translation"]),
-                    romanization = jsonLyricText(row["romanization"]),
-                    background = (row["background"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
+                    translation = jsonFirstText(row, "translation", "translatedLyric"),
+                    romanization = jsonFirstText(row, "romanization", "romanLyric"),
+                    background = jsonFirstBoolean(row, "background", "isBG"),
+                    duet = jsonFirstBoolean(row, "duet", "isDuet"),
                     words = words,
                 )
             }
@@ -635,8 +648,20 @@ class MusicApi(private val context: Context) {
         }
     }
 
-    private fun jsonLong(element: JsonElement?): Long =
-        (element as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L
+    private fun jsonFirstLong(row: JsonObject, vararg keys: String): Long =
+        keys.firstNotNullOfOrNull { key ->
+            (row[key] as? JsonPrimitive)?.content?.toLongOrNull()
+        } ?: 0L
+
+    private fun jsonFirstBoolean(row: JsonObject, vararg keys: String): Boolean =
+        keys.firstNotNullOfOrNull { key ->
+            (row[key] as? JsonPrimitive)?.content?.toBooleanStrictOrNull()
+        } ?: false
+
+    private fun jsonFirstText(row: JsonObject, vararg keys: String): String =
+        keys.firstNotNullOfOrNull { key ->
+            row[key]?.let(::jsonLyricText)?.takeIf { it.isNotBlank() }
+        }.orEmpty()
 
     /** 旧缓存中可能仍含 JSON 字面量 `\/`，读缓存时顺带规范化。 */
     private fun sanitizeLyricsJsonEscapes(text: String): String =

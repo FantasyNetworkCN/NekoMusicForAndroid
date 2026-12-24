@@ -153,6 +153,10 @@ object AppConfig {
         const val KEY_LYRIC_CENTER_TEXT = "lyric_style_center_text"
         const val KEY_LYRIC_SHOW_TRANSLATION = "lyric_style_show_translation"
         const val KEY_LYRIC_SHOW_ROMANIZATION = "lyric_style_show_romanization"
+        const val KEY_LYRIC_WORD_FADE_WIDTH = "lyric_style_word_fade_width"
+        const val KEY_LYRIC_HIDE_PASSED_LINES = "lyric_style_hide_passed_lines"
+        const val KEY_LYRIC_BACKGROUND_ALWAYS_BELOW = "lyric_style_background_always_below"
+        const val KEY_LYRIC_OBSCENE_MASK_MODE = "lyric_style_obscene_mask_mode"
 
         /** @deprecated 已迁移至 [KEY_CUSTOM_BG_SUB_PAGE] */
         const val KEY_CUSTOM_PAGE_BACKGROUND = "custom_page_background_enabled"
