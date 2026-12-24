@@ -73,6 +73,7 @@ import com.neko.music.ui.components.LyricStyleSettings
 import com.neko.music.ui.components.LocalLiquidLayerBackdrop
 import com.neko.music.ui.components.NekoAdaptivePageContent
 import com.neko.music.ui.components.PlaylistPageDarkTintOverlay
+import com.neko.music.ui.components.rememberLyricFontSet
 import com.neko.music.ui.components.rememberLiquidPageBackdrop
 import com.neko.music.ui.theme.LightRose
 import com.neko.music.ui.theme.MintGreen
@@ -665,6 +666,7 @@ private fun LyricStylePreview(
     highlightColor: Color,
     isDarkChrome: Boolean,
 ) {
+    val lyricFonts = rememberLyricFontSet()
     val baseColor = if (isDarkChrome) Color.White else Color(0xFF111114)
     val inactiveColor = baseColor.copy(alpha = style.inactiveAlpha)
     val previewFontSize = style.fontSizeSp.coerceIn(18f, 24f).sp
@@ -684,7 +686,8 @@ private fun LyricStylePreview(
             text = stringResource(R.string.lyrics_style_preview_previous),
             fontSize = (previewFontSize.value * 0.76f).sp,
             lineHeight = (previewLineHeight.value * 0.76f).sp,
-            fontWeight = FontWeight.Bold,
+            fontFamily = lyricFonts.boldFamily,
+            fontWeight = FontWeight.Normal,
             color = inactiveColor,
             textAlign = if (style.centerText) TextAlign.Center else TextAlign.Start,
             modifier = Modifier
@@ -699,7 +702,8 @@ private fun LyricStylePreview(
             text = stringResource(R.string.lyrics_style_preview_current),
             fontSize = previewFontSize,
             lineHeight = previewLineHeight,
-            fontWeight = FontWeight.Bold,
+            fontFamily = lyricFonts.boldFamily,
+            fontWeight = FontWeight.Normal,
             color = highlightColor.copy(alpha = style.activeAlpha),
             textAlign = if (style.centerText) TextAlign.Center else TextAlign.Start,
             modifier = Modifier.fillMaxWidth(),
@@ -718,7 +722,8 @@ private fun LyricStylePreview(
             text = stringResource(R.string.lyrics_style_preview_harmony),
             fontSize = (previewFontSize.value * 0.7f).sp,
             lineHeight = (previewLineHeight.value * 0.7f).sp,
-            fontWeight = FontWeight.Bold,
+            fontFamily = lyricFonts.semiboldFamily,
+            fontWeight = FontWeight.Normal,
             color = baseColor.copy(alpha = 0.68f),
             textAlign = if (style.centerText) TextAlign.Center else TextAlign.Start,
             modifier = Modifier.fillMaxWidth(),
@@ -728,7 +733,8 @@ private fun LyricStylePreview(
                 text = stringResource(R.string.lyrics_style_preview_translation),
                 fontSize = (previewFontSize.value * 0.61f).sp,
                 lineHeight = (previewLineHeight.value * 0.61f).sp,
-                fontWeight = FontWeight.Bold,
+                fontFamily = lyricFonts.regularFamily,
+                fontWeight = FontWeight.Normal,
                 color = baseColor.copy(alpha = 0.76f),
                 textAlign = if (style.centerText) TextAlign.Center else TextAlign.Start,
                 modifier = Modifier.fillMaxWidth(),
@@ -739,7 +745,8 @@ private fun LyricStylePreview(
                 text = stringResource(R.string.lyrics_style_preview_romanization),
                 fontSize = (previewFontSize.value * 0.61f).sp,
                 lineHeight = (previewLineHeight.value * 0.61f).sp,
-                fontWeight = FontWeight.Bold,
+                fontFamily = lyricFonts.regularFamily,
+                fontWeight = FontWeight.Normal,
                 color = baseColor.copy(alpha = 0.76f),
                 textAlign = if (style.centerText) TextAlign.Center else TextAlign.Start,
                 modifier = Modifier.fillMaxWidth(),

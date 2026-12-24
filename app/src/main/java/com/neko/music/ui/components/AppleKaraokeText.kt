@@ -2,9 +2,7 @@ package com.neko.music.ui.components
 
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.icu.text.BreakIterator as IcuBreakIterator
-import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +26,6 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.ResolvedTextDirection
@@ -83,6 +80,8 @@ private data class AmllBreakUnit(
 
 private val amllPunctuationRegex = Regex("[,;:!?，。；：！？、）】》」』’”)\\]}>~…]$")
 
+// 歌词固定使用 iOS SF Pro 拉丁字形与内置 Noto Sans SC 中文/日文回退，
+// 不跟随设备自定义系统字体。
 // 字符蒙版、柔边揭示与长音动画移植自 MeloX，并补全注音与逐词罗马音。
 @Composable
 internal fun AppleKaraokeText(
@@ -105,17 +104,25 @@ internal fun AppleKaraokeText(
     isBackground: Boolean = false,
 ) {
     val density = LocalDensity.current
+    val lyricFonts = rememberLyricFontSet()
     val measurer = rememberTextMeasurer(cacheSize = 64)
     val displayText = remember(line) {
         if (line.text.isNotBlank()) line.text
         else line.syllables.joinToString(separator = "") { it.text }
     }
-    val style = remember(fontSize, lineHeight, centerText, rtlAlign) {
+    val style = remember(
+        fontSize,
+        lineHeight,
+        centerText,
+        rtlAlign,
+        isBackground,
+        lyricFonts,
+    ) {
         TextStyle(
             fontSize = fontSize,
             lineHeight = lineHeight,
-            fontFamily = FontFamily.Default,
-            fontWeight = FontWeight.Black,
+            fontFamily = if (isBackground) lyricFonts.semiboldFamily else lyricFonts.boldFamily,
+            fontWeight = FontWeight.Normal,
             textAlign = when {
                 rtlAlign -> TextAlign.End
                 centerText -> TextAlign.Center
@@ -147,24 +154,22 @@ internal fun AppleKaraokeText(
             )
         }
     }
-    val paint = remember(fontSize, density) {
+    val paint = remember(fontSize, density, isBackground, lyricFonts) {
         Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             textSize = with(density) { fontSize.toPx() }
-            typeface = if (Build.VERSION.SDK_INT >= 28) {
-                Typeface.create(Typeface.DEFAULT, 900, false)
+            typeface = if (isBackground) {
+                lyricFonts.semiboldTypeface
             } else {
-                Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                lyricFonts.boldTypeface
             }
+            isFakeBoldText = false
         }
     }
-    val annotationPaint = remember(annotationPx) {
+    val annotationPaint = remember(annotationPx, lyricFonts) {
         Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             textSize = annotationPx
-            typeface = if (Build.VERSION.SDK_INT >= 28) {
-                Typeface.create(Typeface.DEFAULT, 700, false)
-            } else {
-                Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            }
+            typeface = lyricFonts.regularTypeface
+            isFakeBoldText = false
             textAlign = Paint.Align.LEFT
         }
     }
@@ -281,6 +286,8 @@ internal fun AppleKaraokeText(
                         paint.setColorWithAlpha(staticColor, 1f)
                         paint.maskFilter = blurMask
                         glyphs.forEach { glyph ->
+                            paint.isFakeBoldText = glyph.text.codePoints()
+                                .anyMatch(::isAmllCjkCodePoint)
                             drawContext.canvas.nativeCanvas.drawText(
                                 glyph.text,
                                 glyph.bounds.left,
@@ -293,6 +300,8 @@ internal fun AppleKaraokeText(
                 } else {
                     paint.setColorWithAlpha(staticColor, 1f)
                     glyphs.forEach { glyph ->
+                        paint.isFakeBoldText = glyph.text.codePoints()
+                            .anyMatch(::isAmllCjkCodePoint)
                         drawContext.canvas.nativeCanvas.drawText(
                             glyph.text,
                             glyph.bounds.left,
@@ -332,6 +341,8 @@ internal fun AppleKaraokeText(
                             } else {
                                 paint.setColorWithAlpha(color, alpha)
                                 paint.maskFilter = if (glow) glowMask else blurMask
+                                paint.isFakeBoldText = glyph.text.codePoints()
+                                    .anyMatch(::isAmllCjkCodePoint)
                                 drawContext.canvas.nativeCanvas.drawText(
                                     glyph.text,
                                     bounds.left,

@@ -92,7 +92,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -875,6 +874,7 @@ private fun AmllLyricLineBlock(
     val isRtlLine = remember(line.text) { isAmllRtlText(line.text) }
     val isDuet = line.duet || (isBackground && groupMainDuet)
     val alignToEnd = isDuet || (isRtlLine && !style.centerText)
+    val lyricFonts = rememberLyricFontSet()
     val rowFontSize = style.fontSizeSp * if (isBackground) 0.7f else 1f
     val annotationSize = rowFontSize * 0.5f
     val textBlurDp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -921,8 +921,8 @@ private fun AmllLyricLineBlock(
                     line.translation,
                     fontSize = annotationSize.sp,
                     lineHeight = (annotationSize * 1.5f).sp,
-                    fontFamily = FontFamily.Default,
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = lyricFonts.regularFamily,
+                    fontWeight = FontWeight.Normal,
                     color = textColor.copy(alpha = AppleLyricMotion.SubLineOpacity),
                     textAlign = annotationAlign,
                     modifier = Modifier
@@ -936,8 +936,8 @@ private fun AmllLyricLineBlock(
                     line.romanization,
                     fontSize = annotationSize.sp,
                     lineHeight = (annotationSize * 1.5f).sp,
-                    fontFamily = FontFamily.Default,
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = lyricFonts.regularFamily,
+                    fontWeight = FontWeight.Normal,
                     color = textColor.copy(alpha = AppleLyricMotion.SubLineOpacity),
                     textAlign = annotationAlign,
                     modifier = Modifier
