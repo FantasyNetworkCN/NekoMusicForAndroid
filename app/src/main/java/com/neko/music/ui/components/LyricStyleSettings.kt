@@ -47,8 +47,8 @@ object LyricStylePreferences {
 
     const val DEFAULT_FONT_SIZE = 0f
     const val DEFAULT_LINE_SPACING = 14f
-    const val DEFAULT_ACTIVE_ALPHA = 0.85f
-    const val DEFAULT_INACTIVE_ALPHA = 0.20f
+    const val DEFAULT_ACTIVE_ALPHA = 1.00f
+    const val DEFAULT_INACTIVE_ALPHA = 0.28f
     const val DEFAULT_SCALE_CURRENT = true
     const val DEFAULT_GLOW = true
     const val DEFAULT_KARAOKE = true

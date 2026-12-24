@@ -6,7 +6,11 @@ import androidx.compose.ui.graphics.Color
 import com.neko.music.config.AppConfig
 
 fun defaultLyricHighlightColor(isDarkTheme: Boolean): Color =
-    if (isDarkTheme) SakuraPink else RoseRed
+    if (isDarkTheme) Color.White else Color(0xFF111114)
+
+/** 未扫到的歌词基础色：暗色主题为浅灰，扫光经过后切换为默认高亮色。 */
+fun defaultLyricTextColor(isDarkTheme: Boolean): Color =
+    if (isDarkTheme) Color(0xFFB8B9C0) else Color(0xFF6E6E73)
 
 fun lyricHighlightColorFromPrefs(prefs: SharedPreferences, isDarkTheme: Boolean): Color {
     if (!prefs.contains(AppConfig.PrefConfig.KEY_LYRIC_HIGHLIGHT_COLOR)) {

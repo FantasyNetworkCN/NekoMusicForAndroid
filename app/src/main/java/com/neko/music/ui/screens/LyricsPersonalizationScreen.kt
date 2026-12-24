@@ -83,6 +83,7 @@ import com.neko.music.ui.theme.SakuraPink
 import com.neko.music.ui.theme.SkyBlue
 import com.neko.music.ui.theme.StarYellow
 import com.neko.music.ui.theme.defaultLyricHighlightColor
+import com.neko.music.ui.theme.defaultLyricTextColor
 import com.neko.music.ui.theme.lyricColorFromArgb
 import com.neko.music.ui.theme.resolveAppDarkTheme
 import android.graphics.Color as AndroidColor
@@ -667,7 +668,7 @@ private fun LyricStylePreview(
     isDarkChrome: Boolean,
 ) {
     val lyricFonts = rememberLyricFontSet()
-    val baseColor = if (isDarkChrome) Color.White else Color(0xFF111114)
+    val baseColor = defaultLyricTextColor(isDarkChrome)
     val inactiveColor = baseColor.copy(alpha = style.inactiveAlpha)
     val previewFontSize = style.fontSizeSp.coerceIn(18f, 24f).sp
     val previewLineHeight = (previewFontSize.value * 1.22f).sp

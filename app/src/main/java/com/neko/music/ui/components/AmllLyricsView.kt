@@ -101,6 +101,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.neko.music.R
 import com.neko.music.ui.screens.LrcLine
+import com.neko.music.ui.theme.defaultLyricTextColor
 import com.neko.music.ui.theme.isAppDarkTheme
 import com.neko.music.ui.theme.lyricHighlightColorFromPrefs
 import kotlin.math.abs
@@ -147,7 +148,7 @@ fun AmllLyricsView(
     val highlightColor = remember(isDarkTheme, lyricStyleRev) {
         lyricHighlightColorFromPrefs(appPrefs, isDarkTheme)
     }
-    val lyricTextColor = if (isDarkTheme) Color.White else Color(0xFF111114)
+    val lyricTextColor = remember(isDarkTheme) { defaultLyricTextColor(isDarkTheme) }
 
     val document = remember(lyrics, lyricStyle.obsceneMaskMode) {
         processAmllLyrics(lyrics, lyricStyle.obsceneMaskMode)
