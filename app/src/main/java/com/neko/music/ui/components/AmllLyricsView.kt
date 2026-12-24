@@ -94,6 +94,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -108,6 +109,9 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+
+/** 沉浸态焦点相对普通状态额外上移的视口比例。 */
+private const val IMMERSIVE_ALIGN_LIFT = 0.06f
 
 /**
  * AMLL 主题歌词：
@@ -126,6 +130,8 @@ fun AmllLyricsView(
     listState: LazyListState = rememberLazyListState(),
     active: Boolean = true,
     scrubPositionSeconds: Float? = null,
+    immersive: Boolean = false,
+    immersiveBottomExpansion: Dp = 0.dp,
     onLineClick: (Float) -> Unit = {},
 ) {
     val isDarkTheme = isAppDarkTheme()
@@ -325,7 +331,19 @@ fun AmllLyricsView(
                 )
             }
             else -> BoxWithConstraints(Modifier.fillMaxSize()) {
-                val viewportHeightPx = with(density) { maxHeight.toPx() }
+                val rawViewportHeightPx = with(density) { maxHeight.toPx() }
+                val bottomExpansionPx = with(density) {
+                    immersiveBottomExpansion.coerceAtLeast(0.dp).toPx()
+                }
+                // 底部控件隐藏后视口会向下扩张；剔除扩张高度并额外上移，避免当前行下沉。
+                val focusViewportHeightPx = (rawViewportHeightPx - bottomExpansionPx)
+                    .coerceAtLeast(rawViewportHeightPx * 0.45f)
+                val focusAlignPosition = if (immersive) {
+                    (lyricStyle.alignPosition - IMMERSIVE_ALIGN_LIFT).coerceAtLeast(0.10f)
+                } else {
+                    lyricStyle.alignPosition
+                }
+                val focusViewportKey = (focusViewportHeightPx / 4f).roundToInt()
                 val lineSpacingPx = with(density) { lyricStyle.lineSpacingDp.dp.toPx() }
                 val baseFontPx = with(density) {
                     lyricStyle.resolvedFontSizeSp(isWideLayout).sp.toPx()
@@ -334,7 +352,7 @@ fun AmllLyricsView(
                 val annotationHeightPx = baseFontPx * 0.5f * 1.5f + baseFontPx * 0.25f
                 val stridePx = primaryHeightPx + annotationHeightPx * 2f + lineSpacingPx
                 val interludeHeightPx = (
-                    max(baseFontPx * 0.5f, min(baseFontPx * 3f, viewportHeightPx * 0.01f)) +
+                    max(baseFontPx * 0.5f, min(baseFontPx * 3f, rawViewportHeightPx * 0.01f)) +
                         baseFontPx * 0.8f
                     )
 
@@ -390,22 +408,22 @@ fun AmllLyricsView(
                     focusDisplayIndex,
                     isUserBrowsing,
                     selectedLineIndices,
-                    viewportHeightPx,
+                    focusViewportKey,
                     followRevision,
                     motion,
                     scrubPositionSeconds,
                     isPlaying,
-                    lyricStyle.alignPosition,
+                    focusAlignPosition,
                 ) {
                     if (isUserBrowsing || selectedLineIndices.isNotEmpty()) return@LaunchedEffect
                     withFrameNanos { }
                     motion.follow(
                         listState = listState,
                         nextIndex = focusDisplayIndex,
-                        viewportHeightPx = viewportHeightPx,
+                        viewportHeightPx = focusViewportHeightPx,
                         estimatedHeight = ::estimatedHeight,
                         smooth = lyricStyle.smoothScrollEnabled,
-                        alignPosition = lyricStyle.alignPosition,
+                        alignPosition = focusAlignPosition,
                         forcePosition = scrubPositionSeconds != null,
                     )
                 }

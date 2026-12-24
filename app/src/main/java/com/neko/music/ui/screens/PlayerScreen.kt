@@ -1018,6 +1018,11 @@ fun PlayerScreen(
         animationSpec = tween(durationMillis = 240),
         label = "player_bottom_reserve",
     )
+    val lyricsFocusBottomExpansion = if (showLyrics) {
+        (fullBottomReserve - bottomGlassReserve).coerceAtLeast(0.dp)
+    } else {
+        0.dp
+    }
     val pageBaseColor = if (isDarkTheme) Color(0xFF09090B) else Color(0xFFF5F5F7)
 
     val onFavoriteToggle: () -> Unit = {
@@ -1319,6 +1324,8 @@ fun PlayerScreen(
                                     active = showLyrics,
                                     scrubPositionSeconds = lyricScrubPosition,
                                     listState = lyricsListState,
+                                    immersive = lyricsControlsHidden,
+                                    immersiveBottomExpansion = lyricsFocusBottomExpansion,
                                     onLineClick = { lineTime ->
                                         if (togetherActive) {
                                             TogetherSessionManager.seekTo((lineTime * 1000f).toLong())
@@ -2048,6 +2055,8 @@ private fun PlayerLyricsPane(
     active: Boolean,
     scrubPositionSeconds: Float?,
     listState: LazyListState,
+    immersive: Boolean = false,
+    immersiveBottomExpansion: Dp = 0.dp,
     onLineClick: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -2065,6 +2074,8 @@ private fun PlayerLyricsPane(
         playbackSpeed = playbackSpeed,
         active = active,
         scrubPositionSeconds = scrubPositionSeconds,
+        immersive = immersive,
+        immersiveBottomExpansion = immersiveBottomExpansion,
         modifier = modifier,
         listState = listState,
         onLineClick = onLineClick,

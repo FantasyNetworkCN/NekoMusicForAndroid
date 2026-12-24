@@ -60,7 +60,7 @@ object LyricStylePreferences {
     const val DEFAULT_HIDE_PASSED_LINES = false
     const val DEFAULT_BACKGROUND_ALWAYS_BELOW = true
     val DEFAULT_OBSCENE_MASK_MODE = AmllObsceneMaskMode.Disabled
-    const val DEFAULT_ALIGN_POSITION = 0.42f
+    const val DEFAULT_ALIGN_POSITION = 0.34f
     const val DEFAULT_DISTANCE_BLUR = true
     const val DEFAULT_SPRING_STRENGTH = 1f
     const val DEFAULT_SPRING_DAMPING = 1f
