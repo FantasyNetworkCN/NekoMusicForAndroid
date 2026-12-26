@@ -209,7 +209,21 @@ class MusicPlayerManager private constructor(context: Context) {
     private val PLAYBACK_GUARD_INTERVAL_MS = 1_000L
 
     private fun createPlayer(context: Context, handleAudioFocus: Boolean = true): ExoPlayer =
-        ExoPlayer.Builder(context, object : DefaultRenderersFactory(context) {
+        ExoPlayer.Builder(context, createRenderersFactory(context))
+            .setMediaSourceFactory(
+                com.google.android.exoplayer2.source.DefaultMediaSourceFactory(
+                    nekoMediaDataSourceFactory(context)
+                )
+            )
+            .build().apply {
+                // 设置音频属性，确保后台播放
+                setAudioAttributes(buildAudioAttributes(), handleAudioFocus)
+                // 设置唤醒模式，确保播放时 CPU 不会休眠
+                setHandleAudioBecomingNoisy(true)
+            }
+
+    private fun createRenderersFactory(context: Context): DefaultRenderersFactory =
+        object : DefaultRenderersFactory(context) {
             override fun buildAudioSink(
                 context: Context,
                 enableFloatOutput: Boolean,
@@ -261,18 +275,11 @@ class MusicPlayerManager private constructor(context: Context) {
                     }
                 }
             }
-        })
-            .setMediaSourceFactory(
-                com.google.android.exoplayer2.source.DefaultMediaSourceFactory(
-                    nekoMediaDataSourceFactory(context)
-                )
-            )
-            .build().apply {
-                // 设置音频属性，确保后台播放
-                setAudioAttributes(buildAudioAttributes(), handleAudioFocus)
-                // 设置唤醒模式，确保播放时 CPU 不会休眠
-                setHandleAudioBecomingNoisy(true)
-            }
+        }.apply {
+            // 全部音频优先交给 FFmpeg 软件解码，只有 FFmpeg 不支持的格式才回退系统解码器。
+            setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+            setEnableDecoderFallback(true)
+        }
     private val scope = CoroutineScope(Dispatchers.Main.immediate + Job())
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 

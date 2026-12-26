@@ -26,6 +26,9 @@
 -dontwarn coil3.**
 -dontwarn com.google.android.exoplayer2.**
 
+# FFmpeg 扩展由 DefaultRenderersFactory 通过反射加载，保留类、构造器与 native 方法。
+-keep class com.google.android.exoplayer2.ext.ffmpeg.** { *; }
+
 # Room
 -keep class * extends androidx.room.RoomDatabase
 -keep @androidx.room.Entity class *

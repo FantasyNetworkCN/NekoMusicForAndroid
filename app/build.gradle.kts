@@ -209,6 +209,9 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.ktor)
     implementation("com.google.android.exoplayer:exoplayer-core:2.19.1")
+    // 本地自构建的 ExoPlayer FFmpeg 扩展（FFmpeg 4.4.5 + NDK r29，16 KB 页对齐），
+    // 支持手机 MediaCodec 不支持的 AC-3 / E-AC-3 / TrueHD 等杜比音轨。
+    implementation(files("libs/exoplayer-ffmpeg-extension-2.19.1.aar"))
 
     implementation(libs.androidx.media)
 
