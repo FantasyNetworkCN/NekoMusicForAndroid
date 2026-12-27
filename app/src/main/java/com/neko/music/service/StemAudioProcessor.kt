@@ -124,7 +124,7 @@ internal class StemAudioProcessor(private val controller: StemProcessingControl)
     }
 
     companion object {
-        /** 与服务端 30 秒分片对齐；仅用于缺失区间按片回退原曲。 */
-        const val SERVER_STEM_CHUNK_SECONDS = 30.0
+        /** 与服务端 Harmony V4 45 秒分片对齐；仅用于缺失区间按片回退原曲。 */
+        const val SERVER_STEM_CHUNK_SECONDS = 45.0
     }
 }

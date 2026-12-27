@@ -56,7 +56,7 @@
     <string name="stem_progress_queue">正在排队，前方还有 %1$d 个任务。</string>
     <string name="stem_progress_chunks">服务端分离进度：%1$d/%2$d 片。</string>
     <string name="stem_progress_ready_chunks">已准备好 %1$d 个分离分片。</string>
-    <string name="stem_progress_preparing">正在准备整曲分离…</string>
+    <string name="stem_progress_preparing">正在加载分离音轨…</string>
     <string name="stem_retry">重试服务端分离</string>
     <string name="lan_permission_enable">启用局域网发现</string>
     <string name="lan_permission_hint">允许访问附近设备后，可发现同一网络中的播放列表。本机播放不受影响。</string>

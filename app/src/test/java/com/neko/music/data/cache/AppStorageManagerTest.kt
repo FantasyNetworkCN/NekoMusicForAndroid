@@ -29,7 +29,7 @@ class AppStorageManagerTest {
             file(cache, "music_cache/music/a.mp3", 200)
             file(cache, "music_cache/cover/a.jpg", 10)
             file(cache, "music_cache/lyrics/a.lrc", 5)
-            file(cache, "server-stem-chunks/a.mp3", 30)
+            file(cache, "server-stem-chunks-v4/a.wav", 30)
             file(cache, "other.bin", 15)
             file(code, "compiled.bin", 7)
             file(db, "music.db", 40)

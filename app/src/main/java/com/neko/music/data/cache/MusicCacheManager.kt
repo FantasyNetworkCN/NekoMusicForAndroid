@@ -56,7 +56,7 @@ private val lyricsDir: File by lazy {
 }
 
 private val serverStemDir: File by lazy {
-    File(context.cacheDir, "server-stem-chunks")
+        File(context.cacheDir, "server-stem-chunks-v4")
 }
 
 // 创建缓存目录（仅在缓存启用时调用）

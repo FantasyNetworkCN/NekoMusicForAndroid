@@ -7,7 +7,7 @@ import kotlin.math.roundToInt
 
 /** 双轨 PCM 按歌曲、时间位置原子持久化；重播先读本地，不再下载和解码整曲。 */
 internal class StemDiskCache(private val root: File) {
-    private fun directory(musicId: Int) = File(root, "$musicId/pcm-v2")
+    private fun directory(musicId: Int) = File(root, "$musicId/pcm-v4")
     private fun fresh(file: File) = file.isFile && System.currentTimeMillis() - file.lastModified() < TTL_MS
 
     fun restore(musicId: Int, publish: (StemCachedChunk) -> Unit): Boolean {

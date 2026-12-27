@@ -51,7 +51,7 @@ class StemCacheRecoveryTest {
             assertEquals(4, track.chunkCount)
             assertNotNull(track.chunkAt(48_000, 1_500))
 
-            root.resolve("72/pcm-v2/441.pcm").writeBytes(byteArrayOf(1))
+            root.resolve("72/pcm-v4/441.pcm").writeBytes(byteArrayOf(1))
             val remaining = mutableListOf<StemCachedChunk>()
             assertFalse(cache.restore(72) { remaining += it })
             assertEquals(listOf(0L, 882L, 1323L), remaining.map { it.startFrame })
@@ -107,23 +107,36 @@ class StemCacheRecoveryTest {
     }
 
     @Test
-    fun concatenatedMp3RemovesPaddingAtEveryBoundaryWithoutTimelineDrift() {
-        val layout = StemMp3ChunkLayout(30 * STEM_SAMPLE_RATE)
-        assertEquals(1_324_800, layout.encodedFrames)
-        var audioFrames = 0
-        var position = 0
-        val chunks = 20
-        // 模拟解码器任意大小输出块跨过分片边界。
-        repeat(chunks * layout.encodedFrames / 512 + 1) {
-            var count = minOf(512, chunks * layout.encodedFrames - position)
-            while (count > 0) {
-                val offset = position % layout.encodedFrames
-                val take = minOf(count, layout.nextBoundary(offset) - offset)
-                if (layout.isAudio(offset)) audioFrames += take
-                position += take
-                count -= take
+    fun decodesV4FloatWavAndSplitsFullTrackWithoutMp3Padding() {
+        val root = Files.createTempDirectory("stem-wav-test").toFile()
+        try {
+            val file = root.resolve("track.wav")
+            val frames = 88_200
+            val dataBytes = frames * 2 * 4
+            val buffer = java.nio.ByteBuffer.allocate(44 + dataBytes)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            buffer.put("RIFF".toByteArray()).putInt(36 + dataBytes).put("WAVE".toByteArray())
+            buffer.put("fmt ".toByteArray()).putInt(16).putShort(3).putShort(2)
+                .putInt(STEM_SAMPLE_RATE).putInt(STEM_SAMPLE_RATE * 8).putShort(8).putShort(32)
+            buffer.put("data".toByteArray()).putInt(dataBytes)
+            repeat(frames) {
+                buffer.putFloat(0.25f)
+                buffer.putFloat(-0.25f)
             }
+            file.writeBytes(buffer.array())
+
+            val chunks = ServerStemDecoder.decodeFullChunks(
+                file,
+                STEM_SAMPLE_RATE,
+                1.0,
+            )
+            assertEquals(2, chunks.size)
+            assertEquals(0L, chunks[0].startFrame)
+            assertEquals(STEM_SAMPLE_RATE.toLong(), chunks[1].startFrame)
+            assertEquals(0.25f, chunks[0].samples.sample(0, 0), 0.001f)
+            assertEquals(-0.25f, chunks[0].samples.sample(0, 1), 0.001f)
+        } finally {
+            root.deleteRecursively()
         }
-        assertEquals(chunks * layout.audioFrames, audioFrames)
     }
 }

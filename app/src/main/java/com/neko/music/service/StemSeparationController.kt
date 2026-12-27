@@ -62,7 +62,7 @@ internal class StemSeparationController(
     private val _processingProgress = MutableStateFlow(StemProcessingProgress())
     val processingProgress = _processingProgress.asStateFlow()
     private val api = ServerStemApi()
-    private val chunkDirectory = File(appContext.cacheDir, "server-stem-chunks")
+    private val chunkDirectory = File(appContext.cacheDir, "server-stem-chunks-v4")
     private val disk = StemDiskCache(chunkDirectory)
     private var currentMusicId: Int? = null
     @Volatile private var track: StemTrackCache? = null
@@ -83,6 +83,7 @@ internal class StemSeparationController(
             File(appContext.noBackupFilesDir, "audio-models").deleteRecursively()
             File(appContext.noBackupFilesDir, "ai-stem-cache").deleteRecursively()
             File(appContext.cacheDir, "separated-audio-v1").deleteRecursively()
+            File(appContext.cacheDir, "server-stem-chunks").deleteRecursively()
         }
         prefs.edit().remove("realtime").apply()
     }
@@ -288,13 +289,11 @@ internal class StemSeparationController(
         val dir = File(chunkDirectory, musicId.toString()).apply { mkdirs() }
         suspend fun load(vocal: Boolean): StemCachedSamples {
             val stem = if (vocal) "vocals" else "accompaniment"
-            val file = File(dir, "$stem-${event.index}.mp3")
+            val file = File(dir, "$stem-${event.index}.wav")
             ensureCachedMedia(if (vocal) event.vocalsUrl else event.accompanimentUrl, file)
             val context = currentCoroutineContext()
             context.ensureActive()
-            return ServerStemDecoder.decode(file, event.startSec, event.endSec, STEM_SAMPLE_RATE) {
-                context.ensureActive()
-            }
+            return ServerStemDecoder.decode(file, STEM_SAMPLE_RATE) { context.ensureActive() }
         }
         val vocals = async { load(true) }
         val accompaniment = async { load(false) }
@@ -318,7 +317,7 @@ internal class StemSeparationController(
             }
         }
         suspend fun load(vocal: Boolean) {
-            val file = File(dir, if (vocal) "full-vocals.mp3" else "full-accompaniment.mp3")
+            val file = File(dir, if (vocal) "full-vocals.wav" else "full-accompaniment.wav")
             ensureCachedMedia(if (vocal) event.vocalsUrl else event.accompanimentUrl, file)
             val context = currentCoroutineContext()
             ServerStemDecoder.decodeFullChunks(file, STEM_SAMPLE_RATE,
