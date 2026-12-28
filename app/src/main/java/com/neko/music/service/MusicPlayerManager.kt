@@ -29,8 +29,12 @@ import com.google.android.exoplayer2.DefaultRenderersFactory
 import com.google.android.exoplayer2.audio.AudioSink
 import com.google.android.exoplayer2.audio.DefaultAudioSink
 import com.google.android.exoplayer2.audio.ForwardingAudioSink
+import com.google.android.exoplayer2.extractor.DefaultExtractorsFactory
+import com.google.android.exoplayer2.extractor.ExtractorsFactory
+import com.google.android.exoplayer2.extractor.mp4.FragmentedMp4Extractor
 import com.google.android.exoplayer2.MediaItem
 import com.google.android.exoplayer2.Player
+import com.google.android.exoplayer2.source.DefaultMediaSourceFactory
 import com.neko.music.data.manager.PlaylistManager
 import com.neko.music.data.manager.ShuffleBag
 import com.neko.music.data.model.Music
@@ -87,6 +91,14 @@ class MusicPlayerManager private constructor(context: Context) {
     
     private val playlistManager = PlaylistManager.getInstance(context)
     private val appContext = context.applicationContext
+    private val mediaDataSourceFactory = nekoMediaDataSourceFactory(appContext)
+    private val defaultExtractorsFactory = DefaultExtractorsFactory()
+
+    /** 当前曲目的 fMP4 跳转索引句柄；索引就绪前暂存用户的跳转目标，避免被 ExoPlayer 拉回 0。 */
+    @Volatile
+    private var currentFmp4SeekHandle: Fmp4SeekIndexHandle? = null
+    @Volatile
+    private var pendingFmp4SeekMs: Long? = null
 
     /** Coil 3 自定义 ImageLoader 必须注册网络 Fetcher，否则 https 封面无法解码（已缓存的本地文件不依赖网络故能显示）。 */
     private val playerCoverHttpClient by lazy {
@@ -280,6 +292,59 @@ class MusicPlayerManager private constructor(context: Context) {
             setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
             setEnableDecoderFallback(true)
         }
+
+    /**
+     * 安装播放源：为缺少 sidx 索引的分片 MP4 注入自建跳转索引，其余格式保持 ExoPlayer 默认行为。
+     *
+     * @param resetPosition true 表示从 [startPositionMs] 或 0 重新开始；false 表示保留原播放位置。
+     */
+    private fun installPlaybackSource(
+        player: ExoPlayer,
+        url: String,
+        resetPosition: Boolean,
+        startPositionMs: Long? = null,
+    ) {
+        val handle = Fmp4SeekIndexLoader.load(appContext, url)
+        currentFmp4SeekHandle = handle
+        pendingFmp4SeekMs = null
+        val extractorsFactory = ExtractorsFactory {
+            defaultExtractorsFactory.createExtractors().map { extractor ->
+                if (handle != null && extractor is FragmentedMp4Extractor) {
+                    Fmp4SeekIndexExtractor(extractor, handle)
+                } else {
+                    extractor
+                }
+            }.toTypedArray()
+        }
+        val mediaSource = DefaultMediaSourceFactory(mediaDataSourceFactory, extractorsFactory)
+            .createMediaSource(MediaItem.fromUri(url))
+        player.setMediaSource(mediaSource, resetPosition)
+        if (startPositionMs != null) {
+            player.seekTo(startPositionMs)
+        }
+        if (handle != null) {
+            if (startPositionMs != null && !handle.isApplied && !handle.isFinished) {
+                pendingFmp4SeekMs = startPositionMs
+            }
+            val onIndexReady: () -> Unit = {
+                mainHandler.post {
+                    if (currentFmp4SeekHandle === handle) {
+                        val target = pendingFmp4SeekMs
+                        pendingFmp4SeekMs = null
+                        if (target != null) {
+                            player.seekTo(target)
+                            stemSeparation.onPlaybackPosition(target)
+                            _currentPosition.value = target
+                            updatePlaybackState()
+                        }
+                    }
+                }
+            }
+            handle.addOnAppliedListener(onIndexReady)
+            handle.addOnFailedListener(onIndexReady)
+        }
+    }
+
     private val scope = CoroutineScope(Dispatchers.Main.immediate + Job())
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
@@ -666,9 +731,13 @@ class MusicPlayerManager private constructor(context: Context) {
         )
 
         try {
-            // resetPosition=false：位置由下一行的 seekTo 精确接管，避免回到 0
-            player.setMediaItem(MediaItem.fromUri(cachedPlaybackUrl(musicId, url, quality.id)), /* resetPosition = */ false)
-            player.seekTo(position)
+            // resetPosition=false：位置由 installPlaybackSource 里的 seekTo 精确接管，避免回到 0
+            installPlaybackSource(
+                player,
+                cachedPlaybackUrl(musicId, url, quality.id),
+                resetPosition = false,
+                startPositionMs = position,
+            )
             player.prepare()
         } catch (e: Exception) {
             Log.w("MusicPlayerManager", "音质切换失败，继续使用当前音质: ${quality.id}", e)
@@ -1467,9 +1536,13 @@ class MusicPlayerManager private constructor(context: Context) {
                             val retryUrl = if (failedLocalFile && !UrlConfig.isLocalUri(currentUrl)) {
                                 currentUrl
                             } else cachedPlaybackUrl(currentId, currentUrl)
-                            val mediaItem = MediaItem.fromUri(retryUrl)
                             // 重试同样不能用 stop()：那会释放音频焦点，重试时焦点请求失败又会被静默暂停
-                            activePlayer.setMediaItem(mediaItem, resumePosition)
+                            installPlaybackSource(
+                                activePlayer,
+                                retryUrl,
+                                resetPosition = true,
+                                startPositionMs = resumePosition,
+                            )
                             retryPosition = resumePosition
                             activePlayer.prepare()
                             if (intendedPlaying && playIntent) {
@@ -1515,7 +1588,9 @@ class MusicPlayerManager private constructor(context: Context) {
                         if (!isReleased) {
                             _isBuffering.value = false
                             _duration.value = activePlayer.duration
-                            _currentPosition.value = activePlayer.currentPosition.coerceAtLeast(0L)
+                            if (pendingFmp4SeekMs == null) {
+                                _currentPosition.value = activePlayer.currentPosition.coerceAtLeast(0L)
+                            }
                             if (activePlayer.playWhenReady) startPositionUpdate()
                             // 音乐加载完成，预加载下一首
                             preloadNextMusic()
@@ -1864,11 +1939,15 @@ class MusicPlayerManager private constructor(context: Context) {
         updateJob = scope.launch {
             while (true) {
                 delay(100)
-                _currentPosition.value = activePlayer.currentPosition.coerceAtLeast(0L)
-                if (activePlayer.isPlaying && _currentPosition.value >= retryPosition + 5_000L) {
-                    retryCount = 0
+                val actualPosition = activePlayer.currentPosition.coerceAtLeast(0L)
+                stemSeparation.onPlaybackPosition(actualPosition)
+                // 无索引 fMP4 的索引还在扫描时，先保留用户拖到的目标位置，避免被真实位置 0 覆盖。
+                if (pendingFmp4SeekMs == null) {
+                    _currentPosition.value = actualPosition
+                    if (activePlayer.isPlaying && actualPosition >= retryPosition + 5_000L) {
+                        retryCount = 0
+                    }
                 }
-                stemSeparation.onPlaybackPosition(_currentPosition.value)
             }
         }
     }
@@ -1885,8 +1964,12 @@ class MusicPlayerManager private constructor(context: Context) {
             _currentMusicUrl.value?.let { url ->
                 cancelPlaybackRetry()
                 retryCount = 0
-                activePlayer.setMediaItem(MediaItem.fromUri(cachedPlaybackUrl(_currentMusicId.value, url)),
-                    _currentPosition.value.coerceAtLeast(0))
+                installPlaybackSource(
+                    activePlayer,
+                    cachedPlaybackUrl(_currentMusicId.value, url),
+                    resetPosition = true,
+                    startPositionMs = _currentPosition.value.coerceAtLeast(0),
+                )
                 activePlayer.prepare()
             }
         }
@@ -2182,27 +2265,25 @@ class MusicPlayerManager private constructor(context: Context) {
             // 优先使用缓存文件
             val playUrl = cachedPlaybackUrl(id, normalizedUrl)
 
-            // 直接替换 MediaItem，不要用 stop() + clearMediaItems()：
+            // 直接替换媒体源，不要用 stop() + clearMediaItems()：
             // ExoPlayer 的 stop() 会把状态置为 IDLE，而 AudioFocusManager.updateAudioFocus(playWhenReady, STATE_IDLE)
             // 会真的调用 AudioManager.abandonAudioFocus() 释放音频焦点；紧接着 prepare() 重新请求焦点时，
             // 一旦系统未立即返回 GRANTED（返回 DELAYED / 此刻被其他应用抢占），ExoPlayer 会静默把
             // playWhenReady 置回 false 且不抛 onPlayerError，表现就是"切歌后偶发自动暂停"。
-            // setMediaItem() 不经过 IDLE（旧媒体由内部播放器原子替换），音频焦点得以保持。
+            // setMediaSource() 不经过 IDLE（旧媒体由内部播放器原子替换），音频焦点得以保持。
             try {
-                Log.d("MusicPlayerManager", "正在设置 MediaItem 并准备播放: $playUrl")
+                Log.d("MusicPlayerManager", "正在设置媒体源并准备播放: $playUrl")
                 // prepare() 到首个 BUFFERING 回调之间可能有一段空窗，提前进入加载态，
                 // 避免播放页在这几秒里把“正在准备”误画成暂停按钮。
                 _isBuffering.value = true
-                val mediaItem = MediaItem.fromUri(playUrl)
-                activePlayer.setMediaItem(mediaItem, /* resetPosition = */ true)
+                installPlaybackSource(activePlayer, playUrl, resetPosition = true)
                 activePlayer.prepare()
             } catch (e: Exception) {
                 Log.e("MusicPlayerManager", "ExoPlayer 操作失败: ${e.message}", e)
                 // 如果准备失败，尝试重新设置
                 try {
                     Log.d("MusicPlayerManager", "尝试使用原始 URL 重试设置 MediaItem: $normalizedUrl")
-                    val mediaItem = MediaItem.fromUri(normalizedUrl)
-                    activePlayer.setMediaItem(mediaItem, /* resetPosition = */ true)
+                    installPlaybackSource(activePlayer, normalizedUrl, resetPosition = true)
                     activePlayer.prepare()
                 } catch (e2: Exception) {
                     Log.e("MusicPlayerManager", "ExoPlayer 重试失败: ${e2.message}", e2)
@@ -2353,9 +2434,20 @@ class MusicPlayerManager private constructor(context: Context) {
             it.seekTo(position)
             return
         }
-        activePlayer.seekTo(position)
-        stemSeparation.onPlaybackPosition(position)
-        _currentPosition.value = position
+        val target = position.coerceAtLeast(0L)
+        val handle = currentFmp4SeekHandle
+        if (handle != null && handle.isAwaitingIndex && !activePlayer.isCurrentMediaItemSeekable) {
+            // 无索引分片 MP4 的 SeekMap 还在扫描：暂存目标位置，索引生效后再真正跳转，
+            // 避免 ExoPlayer 因不可 seek 把进度强制拉回 0。
+            pendingFmp4SeekMs = target
+            _currentPosition.value = target
+            updatePlaybackState()
+            return
+        }
+        pendingFmp4SeekMs = null
+        activePlayer.seekTo(target)
+        stemSeparation.onPlaybackPosition(target)
+        _currentPosition.value = target
         updatePlaybackState()
     }
     
@@ -2553,8 +2645,11 @@ class MusicPlayerManager private constructor(context: Context) {
                 try {
                     Log.d("MusicPlayerManager", "正在主线程恢复最后播放的媒体源: $url")
                     cancelPlaybackRetry()
-                    val mediaItem = MediaItem.fromUri(cachedPlaybackUrl(music.id, url))
-                    activePlayer.setMediaItem(mediaItem)
+                    installPlaybackSource(
+                        activePlayer,
+                        cachedPlaybackUrl(music.id, url),
+                        resetPosition = true,
+                    )
                     activePlayer.prepare()
                 } catch (e: Exception) {
                     Log.e("MusicPlayerManager", "恢复最后播放失败", e)
