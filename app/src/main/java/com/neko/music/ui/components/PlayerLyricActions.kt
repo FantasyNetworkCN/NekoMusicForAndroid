@@ -6,6 +6,8 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -26,23 +28,35 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
 import com.neko.music.R
@@ -261,9 +275,42 @@ internal fun VocalLevelButton(
     val toggle by rememberUpdatedState(onToggle)
     val changeVolume by rememberUpdatedState(onVolumeChange)
     var held by remember(enabled) { mutableStateOf(false) }
+    var pressed by remember(enabled) { mutableStateOf(false) }
+    val pressScale by animateFloatAsState(
+        if (!pressed || held) 1f else if (enabled) 1.035f else 0.94f,
+        spring(dampingRatio = 0.68f, stiffness = 1050f),
+        label = "麦克风按压",
+    )
     val expansion by animateFloatAsState(
         if (held) 1f else 0f, spring(dampingRatio = 0.85f, stiffness = 550f), label = "人声音量展开",
     )
+    val target = if (enabled) VocalButtonFrame.On else VocalButtonFrame.Off
+    var frame by remember { mutableStateOf(target) }
+    val extension by remember { derivedStateOf { frame.extension } }
+    LaunchedEffect(enabled, held) {
+        // 拖动优先，快速反向点击从上一帧接续。重新进入播放页时直接显示当前状态。
+        if (!held && frame != target) {
+            val start = frame
+            val duration = if (enabled) VOCAL_ON_MS else VOCAL_OFF_MS
+            animate(0f, duration.toFloat(), animationSpec = tween(duration, easing = LinearEasing)) { time, _ ->
+                frame = start.transition(enabled, time)
+            }
+        }
+        frame = target
+    }
+    val microphone = painterResource(R.drawable.ic_vocal_separation)
+    val lightBackground = ink.luminance() < 0.5f
+    val fillAlpha = if (lightBackground) 0.94f else 0.62f
+    val star = remember {
+        Path().apply {
+            moveTo(0f, -1f)
+            cubicTo(0.18f, -0.22f, 0.22f, -0.18f, 1f, 0f)
+            cubicTo(0.22f, 0.18f, 0.18f, 0.22f, 0f, 1f)
+            cubicTo(-0.18f, 0.22f, -0.22f, 0.18f, -1f, 0f)
+            cubicTo(-0.22f, -0.18f, -0.18f, -0.22f, 0f, -1f)
+            close()
+        }
+    }
     val percent = stringResource(R.string.player_volume_percent, (vocals * 100).roundToInt())
     val label = stringResource(R.string.stem_separation)
     val hint = stringResource(R.string.stem_adjust)
@@ -286,6 +333,7 @@ internal fun VocalLevelButton(
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
+                    pressed = true
                     var distance = 0f
                     val initial = currentVocals
                     try {
@@ -313,6 +361,7 @@ internal fun VocalLevelButton(
                             if (held) changeVolume((initial - distance / range).coerceIn(0f, 1f))
                         }
                     } finally {
+                        pressed = false
                         held = false
                     }
                 }
@@ -320,41 +369,73 @@ internal fun VocalLevelButton(
             .padding(6.dp)
             .wrapContentSize(Alignment.BottomEnd, unbounded = true),
     ) {
-        val height = if (enabled) 74.dp + 78.dp * expansion else 36.dp
-        val width = 36.dp + 38.dp * expansion
-        val fraction = if (enabled) vocals else 0f
         GlassSurface(
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                    // 浅色封面下，满格白色液面也要能看清胶囊边缘。
+                    shape = CircleShape
+                    shadowElevation = if (lightBackground) 5.dp.toPx() * frame.light else 0f
+                }
+                .layout { measurable, _ ->
+                    val width = (36.dp + 38.dp * expansion).roundToPx()
+                    val height = (36.dp + 38.dp * extension + 78.dp * expansion).roundToPx()
+                    val child = measurable.measure(Constraints.fixed(width, height))
+                    layout(width, height) { child.place(0, 0) }
+                },
             shape = CircleShape,
             surfaceTint = tint,
             liquidLensHeight = 6.dp,
             liquidLensAmount = 9.dp,
             material3Container = MaterialTheme.colorScheme.surfaceContainerHighest,
         ) {
-            Box(
-                Modifier.size(width, height).drawBehind {
+            Spacer(
+                Modifier.fillMaxSize().drawBehind {
+                    val current = frame
+                    val top = size.height * (1f - current.fill(vocals))
                     drawRect(
-                        color = Color.White,
-                        topLeft = Offset(0f, size.height * (1f - fraction)),
-                        size = Size(size.width, size.height * fraction),
+                        color = Color.White.copy(alpha = current.light * lerp(fillAlpha, 1f, expansion.coerceIn(0f, 1f))),
+                        topLeft = Offset(0f, top),
+                        size = Size(size.width, size.height - top),
                     )
-                },
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                Box(Modifier.size(width), contentAlignment = Alignment.Center) {
-                    val iconSize = 22.dp + 16.dp * expansion
-                    NekoIcon(R.drawable.ic_vocal_separation, null, Modifier.size(iconSize), ink)
-                    if (enabled) {
-                        NekoIcon(
-                            R.drawable.ic_vocal_separation, null,
-                            Modifier.size(iconSize).drawWithContent {
-                                val top = (height.toPx() * fraction - (width.toPx() - size.height) / 2f)
-                                clipRect(top = (size.height - top).coerceIn(0f, size.height)) { this@drawWithContent.drawContent() }
-                            },
-                            Color(0xFF202024),
-                        )
+                    val iconSize = (22.dp + 16.dp * expansion).toPx()
+                    val iconTop = size.height - (size.width + iconSize) / 2f
+                    // 液面经过麦克风时只反转浸入部分，星光与麦克风共用裁剪边界。
+                    if (top > iconTop) {
+                        clipRect(bottom = top) { drawVocalIcon(microphone, star, ink, iconSize, current.shimmer) }
                     }
+                    if (top < iconTop + iconSize) {
+                        val color = lerp(ink, Color(0xFF202024), current.darkIcon)
+                        clipRect(top = top) { drawVocalIcon(microphone, star, color, iconSize, current.shimmer) }
+                    }
+                },
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawVocalIcon(
+    microphone: Painter,
+    star: Path,
+    color: Color,
+    side: Float,
+    shimmer: Float,
+) {
+    translate((size.width - side) / 2f, size.height - (size.width + side) / 2f) {
+        with(microphone) { draw(Size(side, side), colorFilter = ColorFilter.tint(color)) }
+        val unit = side / 28f
+        fun sparkle(x: Float, y: Float, radius: Float, offset: Float) {
+            val fade = ((shimmer - offset) * 1.6f).coerceIn(0f, 1f)
+            if (fade >= 1f) return
+            translate(x * unit, y * unit) {
+                scale(unit * radius * (1f + 0.42f * fade), pivot = Offset.Zero) {
+                    drawPath(star, color, alpha = 1f - fade)
                 }
             }
         }
+        sparkle(5.4f, 7.5f, 4.2f, 0.14f)
+        sparkle(21.8f, 19f, 5.2f, 0.34f)
+        sparkle(13.5f, 24f, 3.2f, 0f)
     }
 }
