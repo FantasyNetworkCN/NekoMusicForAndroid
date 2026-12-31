@@ -59,6 +59,30 @@ class StemCacheRecoveryTest {
     }
 
     @Test
+    fun fullLengthChunkRestoresAndCanBePrefetchedThroughItsLastFrame() {
+        val root = Files.createTempDirectory("stem-45s-test").toFile()
+        try {
+            val disk = StemDiskCache(root)
+            val frames = 45 * STEM_SAMPLE_RATE
+            val start = frames.toLong()
+            disk.write(72, StemCachedChunk(start, samples(1000, frames), samples(2000, frames)))
+            disk.complete(72, listOf(start))
+
+            val reopened = StemDiskCache(root)
+            assertTrue(reopened.restore(72) { assertEquals(frames, it.frames) })
+            val track = StemTrackCache("seek")
+            val last = start + frames - 1
+            reopened.loadNear(72, last, needed = { true }) { track.put(STEM_SAMPLE_RATE, it) }
+            val chunk = requireNotNull(track.chunkAt(STEM_SAMPLE_RATE, last))
+            assertEquals(1000 / 32768f, chunk.vocals.sample(frames - 1, 0), 0f)
+            assertEquals(2000 / 32768f, chunk.accompaniment.sample(frames - 1, 1), 0f)
+            reopened.loadNear(72, last + 1, needed = { true }) { fail("已结束的分片不应再次预读") }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun canonicalPairsCoverSeekLoopAndSampleRateChangesWithoutReDecode() {
         val track = StemTrackCache("sample-rates")
         repeat(4) { track.put(STEM_SAMPLE_RATE,

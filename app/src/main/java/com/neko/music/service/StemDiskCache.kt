@@ -60,7 +60,7 @@ internal class StemDiskCache(private val root: File) {
         }.forEach { file ->
             val start = file.nameWithoutExtension.toLongOrNull() ?: return@forEach
             if (start > frame + STEM_SAMPLE_RATE * 90L ||
-                start + STEM_SAMPLE_RATE * 31L <= frame || !needed(start)) return@forEach
+                start + MAX_CHUNK_FRAMES <= frame || !needed(start)) return@forEach
             if (fresh(file)) runCatching { read(file) }.getOrNull()?.let(publish)
         }
     }
@@ -94,7 +94,7 @@ internal class StemDiskCache(private val root: File) {
         check(input.readInt() == MAGIC)
         val start = input.readLong()
         val frames = input.readInt()
-        check(start >= 0 && frames in 1..(STEM_SAMPLE_RATE * 31))
+        check(start >= 0 && frames in 1..MAX_CHUNK_FRAMES)
         check(file.length() == HEADER_BYTES + frames * 8L)
         val voice = ShortArray(frames * 2) { input.readShort() }
         val backing = ShortArray(frames * 2) { input.readShort() }
@@ -102,6 +102,7 @@ internal class StemDiskCache(private val root: File) {
     }
 
     private companion object {
+        val MAX_CHUNK_FRAMES = (STEM_SAMPLE_RATE * StemAudioProcessor.SERVER_STEM_CHUNK_SECONDS).roundToInt()
         const val MAGIC = 0x4E535432
         const val HEADER_BYTES = 16L
         const val TTL_MS = 180L * 24 * 60 * 60 * 1000
