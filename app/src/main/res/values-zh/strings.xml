@@ -6,6 +6,9 @@
     <string name="eq_saved">已保存的调音</string>
     <string name="eq_name">调音名称</string>
     <string name="eq_duplicate">名称已存在，请换一个名称</string>
+    <string name="lyric_languages">罗马音和翻译</string>
+    <string name="stem_vip_required">人声分离需要 VIP 会员</string>
+    <string name="stem_adjust">按住并上下滑动调节人声音量</string>
     <string name="eq_reset">重置均衡器</string>
     <string name="eq_bands">频段</string>
     <string name="eq_preset_custom">自定义</string>
@@ -52,7 +55,7 @@
     <string name="storage_breakdown">存储占用</string>
     <string name="storage_summary_songs">%1$d 首歌曲 · 共占用 %2$s</string>
     <string name="space_management">空间管理</string>
-    <string name="stem_stream_failed">服务端分离失败，正在播放原曲。可在设置中重试。</string>
+    <string name="stem_stream_failed">分离失败，正在播放原曲。请重新开启人声分离。</string>
     <string name="stem_stream_fallback">当前片段尚未分离完成，先播放原曲。</string>
     <string name="stem_stream_active">服务端分离分片混音已生效。</string>
     <string name="stem_stream_processing">正在获取服务端分离分片…</string>
@@ -61,7 +64,6 @@
     <string name="stem_progress_chunks">服务端分离进度：%1$d/%2$d 片。</string>
     <string name="stem_progress_ready_chunks">已准备好 %1$d 个分离分片。</string>
     <string name="stem_progress_preparing">正在加载分离音轨…</string>
-    <string name="stem_retry">重试服务端分离</string>
     <string name="lan_permission_enable">启用局域网发现</string>
     <string name="lan_permission_hint">允许访问附近设备后，可发现同一网络中的播放列表。本机播放不受影响。</string>
     <string name="lan_permission_denied">未获得局域网访问权限，将继续使用本机播放列表。可在应用设置的“附近的设备”权限中开启。</string>
@@ -71,12 +73,8 @@
     <string name="player_system_volume_hint">与系统媒体音量同步，也可使用手机音量键调节。</string>
     <string name="player_system_volume_fixed">当前设备的媒体音量由系统或外接设备控制。</string>
     <string name="player_volume_change_failed">暂时无法调整系统媒体音量，请使用手机音量键。</string>
-    <string name="stem_separation">人声与伴奏调节</string>
-    <string name="stem_separation_hint">使用服务端分离人声与伴奏，开关和两路音量自动保存。</string>
-    <string name="stem_local_only">一起听期间也可使用，仅调整本机声音，不改变房间或其他成员的音量。</string>
+    <string name="stem_separation">人声分离</string>
     <string name="stem_vocals">人声</string>
-    <string name="stem_instrumental">伴奏</string>
-    <string name="stem_reset_mix">恢复原声比例</string>
     <string name="stem_format_unsupported">当前音频格式无法在本地混合服务端分片，正在播放原曲。</string>
     <string name="app_name">Neko歌姬计划</string>
     <string name="widget_description">Neko歌姬计划桌面播放器</string>
@@ -167,7 +165,7 @@
     <string name="lyric_highlight_preview_next">下一句歌词示意</string>
     <string name="lyrics_style_section">歌词</string>
     <string name="lyrics_style_entry_title">歌词样式</string>
-    <string name="lyrics_style_entry_subtitle">字号、焦点位置、景深、逐字扫光、和声、对唱、注音、弹簧滚动、轻量背景与高亮颜色</string>
+    <string name="lyrics_style_entry_subtitle">字号、焦点位置、景深、逐字扫光、和声、对唱、弹簧滚动、轻量背景与高亮颜色</string>
     <string name="lyrics_style_screen_title">歌词样式</string>
     <string name="lyrics_style_preview">实时预览</string>
     <string name="lyrics_style_preview_previous">夜が静かに降りてくる</string>
@@ -184,9 +182,9 @@
     <string name="lyrics_style_center_text">居中显示</string>
     <string name="lyrics_style_center_text_subtitle">歌词水平居中，滚动锚点保持不变</string>
     <string name="lyrics_style_show_translation">显示翻译</string>
-    <string name="lyrics_style_show_translation_subtitle">在歌词下方显示翻译内容</string>
+    <string name="lyrics_style_hide_translation">隐藏翻译</string>
     <string name="lyrics_style_show_romanization">显示罗马音</string>
-    <string name="lyrics_style_show_romanization_subtitle">在歌词下方显示罗马音或音译内容</string>
+    <string name="lyrics_style_hide_romanization">隐藏罗马音</string>
     <string name="lyrics_style_word_fade_width">逐词扫光宽度</string>
     <string name="lyrics_style_word_fade_width_subtitle">控制逐词高亮边缘的柔和过渡范围</string>
     <string name="lyrics_style_hide_passed">隐藏已经唱过的歌词</string>

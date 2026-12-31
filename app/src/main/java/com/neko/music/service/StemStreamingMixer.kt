@@ -105,7 +105,7 @@ internal class StemStreamingMixer(
                 val mixed = if (vocals == null || instrumental == null) {
                     original
                 } else {
-                    mixStemSample(vocals, instrumental, gains.vocals, gains.instrumental)
+                    vocals * gains.vocals + instrumental
                 }
                 output.putShort((mixed.coerceIn(-1f, 1f) * 32768f).roundToInt()
                     .coerceIn(-32768, 32767).toShort())
@@ -136,7 +136,3 @@ internal fun resampleStereo(input: FloatArray, outputFrames: Int): FloatArray {
         input[first * 2 + channel] * (1f - fraction) + input[second * 2 + channel] * fraction
     }
 }
-
-/** 人声与伴奏都直接来自服务端分离结果，避免用原曲相减造成延迟叠音。 */
-internal fun mixStemSample(vocalSample: Float, instrumental: Float, vocals: Float, backing: Float): Float =
-    vocalSample * vocals + instrumental * backing

@@ -41,7 +41,7 @@ class StemAudioProcessorTest {
     }
 
     @Test
-    fun serverChunkAppliesBothGainsWithoutRestartingPipeline() {
+    fun vocalChangesKeepFullAccompanimentWithoutRestartingPipeline() {
         val track = StemTrackCache("music:1:hq")
         track.ready.complete(Unit)
         track.put(44_100, StemCachedChunk(
@@ -52,15 +52,21 @@ class StemAudioProcessorTest {
         val control = Control(StemTrackInference(track))
         val output = pipeline(control)
         try {
-            control.state.value = control.state.value.copy(vocals = 0f, instrumental = 1f)
+            control.state.value = control.state.value.copy(vocals = 0f)
             output.queueInput(pcm(441))
 
             val instrumentsOnly = drain(output)
             val buffer = ByteBuffer.wrap(instrumentsOnly).order(ByteOrder.nativeOrder())
             while (buffer.hasRemaining()) assertEquals(2000, buffer.short.toInt())
 
-            control.state.value = control.state.value.copy(vocals = 1f, instrumental = 1f)
-            output.queueInput(pcm(441))
+            control.state.value = control.state.value.copy(vocals = 0.5f)
+            output.queueInput(pcm(220))
+            val half = ByteBuffer.wrap(drain(output)).order(ByteOrder.nativeOrder())
+            assertEquals(220 * 4, half.remaining())
+            while (half.hasRemaining()) assertEquals(4000, half.short.toInt())
+
+            control.state.value = control.state.value.copy(vocals = 1f)
+            output.queueInput(pcm(221))
             val fullMix = drain(output)
             val mixed = ByteBuffer.wrap(fullMix).order(ByteOrder.nativeOrder())
             while (mixed.hasRemaining()) assertEquals(6000, mixed.short.toInt())
@@ -85,7 +91,7 @@ class StemAudioProcessorTest {
                 vocals = StemCachedSamples.fromFloats(FloatArray(100 * 2)),
                 accompaniment = StemCachedSamples.fromFloats(FloatArray(100 * 2) { 2000 / 32768f }),
             ))
-            control.state.value = control.state.value.copy(vocals = 0f, instrumental = 1f)
+            control.state.value = control.state.value.copy(vocals = 0f)
             output.queueInput(pcm(100))
             val separated = ByteBuffer.wrap(drain(output)).order(ByteOrder.nativeOrder())
             while (separated.hasRemaining()) assertEquals(2000, separated.short.toInt())
@@ -117,7 +123,7 @@ class StemAudioProcessorTest {
             ))
             control.source = StemTrackInference(track)
             processor.setInputTimestampUs((50L * 1_000_000 + 22_050) / 44_100)
-            control.state.value = control.state.value.copy(vocals = 0f, instrumental = 1f)
+            control.state.value = control.state.value.copy(vocals = 0f)
             output.queueInput(pcm(50))
             val separated = ByteBuffer.wrap(drain(output)).order(ByteOrder.nativeOrder())
             while (separated.hasRemaining()) assertEquals(1000, separated.short.toInt())
@@ -136,7 +142,7 @@ class StemAudioProcessorTest {
             accompaniment = StemCachedSamples.fromFloats(FloatArray(100 * 2) { 2000 / 32768f }),
         ))
         val control = Control(StemTrackInference(track)).apply {
-            state.value = state.value.copy(vocals = 1f, instrumental = 1f)
+            state.value = state.value.copy(vocals = 1f)
         }
         val output = pipeline(control)
         try {

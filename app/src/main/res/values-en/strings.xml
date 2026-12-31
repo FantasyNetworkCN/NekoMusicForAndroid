@@ -6,6 +6,9 @@
     <string name="eq_saved">Saved EQ settings</string>
     <string name="eq_name">EQ name</string>
     <string name="eq_duplicate">This name is already in use</string>
+    <string name="lyric_languages">Romanization and translation</string>
+    <string name="stem_vip_required">Vocal separation requires VIP</string>
+    <string name="stem_adjust">Hold and drag vertically to adjust vocals</string>
     <string name="eq_reset">Reset equalizer</string>
     <string name="eq_bands">Bands</string>
     <string name="eq_preset_custom">Custom</string>
@@ -52,7 +55,7 @@
     <string name="storage_breakdown">Storage usage</string>
     <string name="storage_summary_songs">%1$d songs · %2$s total</string>
     <string name="space_management">Storage</string>
-    <string name="stem_stream_failed">Server separation failed. Original audio continues. Retry in Settings.</string>
+    <string name="stem_stream_failed">Separation failed. Playing the original audio. Turn separation off and on to retry.</string>
     <string name="stem_stream_fallback">This chunk is not separated yet. Playing the original audio.</string>
     <string name="stem_stream_active">Server-separated audio mixing is active.</string>
     <string name="stem_stream_processing">Fetching server-separated chunks…</string>
@@ -61,7 +64,6 @@
     <string name="stem_progress_chunks">Server separation progress: %1$d/%2$d chunks.</string>
     <string name="stem_progress_ready_chunks">%1$d separated chunks ready.</string>
     <string name="stem_progress_preparing">Loading separated tracks…</string>
-    <string name="stem_retry">Retry server separation</string>
     <string name="lan_permission_enable">Enable LAN discovery</string>
     <string name="lan_permission_hint">Allow nearby device access to discover playlists on the same network. Local playback remains available.</string>
     <string name="lan_permission_denied">Local network access was not granted. Local playlists remain available. Enable Nearby devices in app settings to allow discovery.</string>
@@ -71,12 +73,8 @@
     <string name="player_system_volume_hint">Synced with system media volume. You can also use the phone volume buttons.</string>
     <string name="player_system_volume_fixed">Media volume is controlled by the system or an external device.</string>
     <string name="player_volume_change_failed">Unable to change media volume. Please use the phone volume buttons.</string>
-    <string name="stem_separation">Vocal and instrumental mix</string>
-    <string name="stem_separation_hint">Uses server-side separation for vocals and accompaniment. The switch and mix levels are saved automatically.</string>
-    <string name="stem_local_only">Available during Listen Together. Adjusts audio on this device only, without changing room or other members’ volume.</string>
+    <string name="stem_separation">Vocal separation</string>
     <string name="stem_vocals">Vocals</string>
-    <string name="stem_instrumental">Instrumental</string>
-    <string name="stem_reset_mix">Reset original mix</string>
     <string name="stem_format_unsupported">This audio format cannot be mixed with server chunks locally. Original audio continues.</string>
     <string name="app_name">Neko Music</string>
     <string name="widget_description">Neko Music Desktop Player</string>
@@ -168,7 +166,7 @@
     <string name="lyric_highlight_preview_next">Next line</string>
     <string name="lyrics_style_section">Lyrics</string>
     <string name="lyrics_style_entry_title">Lyric style</string>
-    <string name="lyrics_style_entry_subtitle">Font size, focus position, depth blur, word sweep, harmony, duet, ruby, spring scrolling, lightweight background and highlight color</string>
+    <string name="lyrics_style_entry_subtitle">Font size, focus position, depth blur, word sweep, harmony, duet, spring scrolling, lightweight background and highlight color</string>
     <string name="lyrics_style_screen_title">Lyric style</string>
     <string name="lyrics_style_preview">Live preview</string>
     <string name="lyrics_style_preview_previous">夜が静かに降りてくる</string>
@@ -185,9 +183,9 @@
     <string name="lyrics_style_center_text">Center text</string>
     <string name="lyrics_style_center_text_subtitle">Center lyric lines horizontally without moving the scroll anchor</string>
     <string name="lyrics_style_show_translation">Show translation</string>
-    <string name="lyrics_style_show_translation_subtitle">Display translated lyrics below each line</string>
+    <string name="lyrics_style_hide_translation">Hide translation</string>
     <string name="lyrics_style_show_romanization">Show romanization</string>
-    <string name="lyrics_style_show_romanization_subtitle">Display romanized or phonetic lyrics below each line</string>
+    <string name="lyrics_style_hide_romanization">Hide romanization</string>
     <string name="lyrics_style_word_fade_width">Word sweep width</string>
     <string name="lyrics_style_word_fade_width_subtitle">Control the soft gradient width at each word highlight edge</string>
     <string name="lyrics_style_hide_passed">Hide passed lyrics</string>

@@ -285,26 +285,6 @@ fun LyricsPersonalizationScreen(
                         )
                         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
                         LyricSwitchSetting(
-                            title = stringResource(R.string.lyrics_style_show_translation),
-                            subtitle = stringResource(R.string.lyrics_style_show_translation_subtitle),
-                            checked = style.showTranslation,
-                            isDarkChrome = isDarkChrome,
-                            onCheckedChange = { checked ->
-                                updateStyle { it.copy(showTranslation = checked) }
-                            },
-                        )
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
-                        LyricSwitchSetting(
-                            title = stringResource(R.string.lyrics_style_show_romanization),
-                            subtitle = stringResource(R.string.lyrics_style_show_romanization_subtitle),
-                            checked = style.showRomanization,
-                            isDarkChrome = isDarkChrome,
-                            onCheckedChange = { checked ->
-                                updateStyle { it.copy(showRomanization = checked) }
-                            },
-                        )
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor(isDarkChrome))
-                        LyricSwitchSetting(
                             title = stringResource(R.string.lyrics_style_background_below),
                             subtitle = stringResource(R.string.lyrics_style_background_below_subtitle),
                             checked = style.backgroundAlwaysBelow,

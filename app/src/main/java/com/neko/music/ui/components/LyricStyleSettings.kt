@@ -193,8 +193,6 @@ object LyricStylePreferences {
             .putBoolean(AppConfig.PrefConfig.KEY_LYRIC_KARAOKE, settings.karaokeEnabled)
             .putBoolean(AppConfig.PrefConfig.KEY_LYRIC_SMOOTH_SCROLL, settings.smoothScrollEnabled)
             .putBoolean(AppConfig.PrefConfig.KEY_LYRIC_CENTER_TEXT, settings.centerText)
-            .putBoolean(AppConfig.PrefConfig.KEY_LYRIC_SHOW_TRANSLATION, settings.showTranslation)
-            .putBoolean(AppConfig.PrefConfig.KEY_LYRIC_SHOW_ROMANIZATION, settings.showRomanization)
             .putFloat(AppConfig.PrefConfig.KEY_LYRIC_WORD_FADE_WIDTH, settings.wordFadeWidth)
             .putBoolean(AppConfig.PrefConfig.KEY_LYRIC_HIDE_PASSED_LINES, settings.hidePassedLines)
             .putBoolean(
@@ -224,8 +222,6 @@ object LyricStylePreferences {
             .remove(AppConfig.PrefConfig.KEY_LYRIC_KARAOKE)
             .remove(AppConfig.PrefConfig.KEY_LYRIC_SMOOTH_SCROLL)
             .remove(AppConfig.PrefConfig.KEY_LYRIC_CENTER_TEXT)
-            .remove(AppConfig.PrefConfig.KEY_LYRIC_SHOW_TRANSLATION)
-            .remove(AppConfig.PrefConfig.KEY_LYRIC_SHOW_ROMANIZATION)
             .remove(AppConfig.PrefConfig.KEY_LYRIC_WORD_FADE_WIDTH)
             .remove(AppConfig.PrefConfig.KEY_LYRIC_HIDE_PASSED_LINES)
             .remove(AppConfig.PrefConfig.KEY_LYRIC_BACKGROUND_ALWAYS_BELOW)

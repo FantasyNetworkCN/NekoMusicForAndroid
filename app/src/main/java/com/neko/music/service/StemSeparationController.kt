@@ -1,12 +1,16 @@
 package com.neko.music.service
 
 import android.content.Context
+import android.widget.Toast
+import com.neko.music.R
+import com.neko.music.data.manager.TokenManager
 import com.neko.music.debug.NekoLog as Log
 import java.io.File
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -24,8 +28,6 @@ import kotlin.math.roundToLong
 internal data class StemSeparationState(
     val enabled: Boolean = false,
     val vocals: Float = 1f,
-    val instrumental: Float = 1f,
-    val roomPlaybackActive: Boolean = false,
 )
 
 internal data class StemProcessingProgress(
@@ -49,10 +51,9 @@ internal class StemSeparationController(
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val prefs = appContext.getSharedPreferences("stem_settings", Context.MODE_PRIVATE)
+    private val account = TokenManager(appContext)
     private val _state = MutableStateFlow(StemSeparationState(
-        enabled = prefs.getBoolean("enabled", false),
         vocals = validGain(prefs.getFloat("vocals", 1f)),
-        instrumental = validGain(prefs.getFloat("instrumental", 1f)),
     ))
     override val state = _state.asStateFlow()
     private val _streamPhase = MutableStateFlow(StemStreamPhase.WAITING)
@@ -78,6 +79,11 @@ internal class StemSeparationController(
         get() = source.takeIf { _state.value.enabled }
 
     init {
+        // 会员资料启动后才会返回，确认权限前也不能播放本地缓存的分离音轨。
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            TokenManager.sessionChanges.collect { syncAccess() }
+        }
+        syncAccess()
         scope.launch {
             // 清理不再使用的旧版模型，磁盘遍历不放在播放器主线程。
             File(appContext.noBackupFilesDir, "audio-models").deleteRecursively()
@@ -88,8 +94,12 @@ internal class StemSeparationController(
         prefs.edit().remove("realtime").apply()
     }
 
-    fun setRoomPlaybackActive(active: Boolean) {
-        _state.update { it.copy(roomPlaybackActive = active) }
+    @Synchronized
+    private fun syncAccess() {
+        val enabled = prefs.getBoolean("enabled", false) && account.isVip() && account.isLoggedIn()
+        if (_state.value.enabled == enabled) return
+        _state.update { it.copy(enabled = enabled) }
+        if (enabled) startStream() else stopStream()
     }
 
     fun setVocals(value: Float) {
@@ -99,28 +109,12 @@ internal class StemSeparationController(
         _state.update { it.copy(vocals = gain) }
     }
 
-    fun setInstrumental(value: Float) {
-        if (!value.isFinite()) return
-        val gain = validGain(value)
-        prefs.edit().putFloat("instrumental", gain).apply()
-        _state.update { it.copy(instrumental = gain) }
-    }
-
     @Synchronized
-    fun setEnabled(enabled: Boolean) {
-        if (_state.value.enabled == enabled) return
+    fun setEnabled(enabled: Boolean): Boolean {
+        if (enabled && (!account.isVip() || !account.isLoggedIn())) return false
         prefs.edit().putBoolean("enabled", enabled).apply()
-        _state.update { it.copy(enabled = enabled) }
-        if (enabled) startStream() else stopStream()
-        // 音频处理器始终存在，开关不需要重新 setMediaItem 或 prepare。
-    }
-
-    @Synchronized
-    fun retry() {
-        if (!_state.value.enabled) return
-        stopStream()
-        prepared = false
-        startStream()
+        syncAccess()
+        return true
     }
 
     // 分离采样固定为 44.1kHz，播放时按采样率视图读取；切音质不再清空整曲分片。
@@ -262,12 +256,16 @@ internal class StemSeparationController(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (http: ServerStemHttpException) {
-                if (active()) {
-                    _statusMessage.value = http.message
-                    _streamPhase.value = when (http.statusCode) {
-                        401 -> StemStreamPhase.LOGIN_REQUIRED
-                        403 -> StemStreamPhase.VIP_REQUIRED
-                        else -> StemStreamPhase.FAILED
+                synchronized(this@StemSeparationController) {
+                    if (!active()) return@launch
+                    if (http.statusCode == 401 || http.statusCode == 403) {
+                        setEnabled(false)
+                        scope.launch(Dispatchers.Main) {
+                            Toast.makeText(appContext, R.string.stem_vip_required, Toast.LENGTH_SHORT).show()
+                        }
+                    } else {
+                        _statusMessage.value = http.message
+                        _streamPhase.value = StemStreamPhase.FAILED
                     }
                 }
             } catch (error: Exception) {

@@ -189,6 +189,7 @@ import com.neko.music.ui.components.ShareSheetLiquidSection
 import com.neko.music.ui.components.MoreSheetDragState
 import com.neko.music.ui.components.NekoInlineSkeleton
 import com.neko.music.ui.components.LyricStylePreferences
+import com.neko.music.ui.components.PlayerLyricActions
 import com.neko.music.ui.components.PlayerVolumeModal
 import com.neko.music.ui.components.isLiquidGlassEffectActive
 import com.neko.music.ui.components.rememberLiquidPageBackdrop
@@ -608,12 +609,15 @@ fun PlayerScreen(
             pagerState.scrollToPage(1)
         }
     }
+    var languageMenuOpen by remember(pagerState.currentPage) { mutableStateOf(false) }
+    var playerTouchHeld by remember { mutableStateOf(false) }
+    var bottomBarHeight by remember { mutableIntStateOf(0) }
     var lyricsControlsVisible by remember { mutableStateOf(true) }
     var lyricsInteractionPulse by remember { mutableIntStateOf(0) }
     var playerControlsVisible by remember { mutableStateOf(true) }
     var playerControlsInteractionPulse by remember { mutableIntStateOf(0) }
-    LaunchedEffect(showLyrics, lyricsInteractionPulse) {
-        if (!showLyrics) {
+    LaunchedEffect(showLyrics, lyricsInteractionPulse, languageMenuOpen, playerTouchHeld) {
+        if (!showLyrics || languageMenuOpen || playerTouchHeld) {
             lyricsControlsVisible = true
             return@LaunchedEffect
         }
@@ -662,8 +666,10 @@ fun PlayerScreen(
         playerControlsInteractionPulse,
         showShareDialog,
         showVolumeModal,
+        languageMenuOpen,
+        playerTouchHeld,
     ) {
-        if (showShareDialog || showVolumeModal) {
+        if (showShareDialog || showVolumeModal || languageMenuOpen || playerTouchHeld) {
             playerControlsVisible = true
             return@LaunchedEffect
         }
@@ -1118,11 +1124,14 @@ fun PlayerScreen(
             .pointerInput(showLyrics) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
-                    playerControlsInteractionPulse++
-                    if (showLyrics) lyricsControlsVisible = true
-                    do {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                    } while (event.changes.any { it.pressed })
+                    playerTouchHeld = true
+                    try {
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                        } while (event.changes.any { it.pressed })
+                    } finally {
+                        playerTouchHeld = false
+                    }
                     playerControlsInteractionPulse++
                     if (showLyrics) lyricsInteractionPulse++
                 }
@@ -1350,7 +1359,9 @@ fun PlayerScreen(
             pagerState = pagerState,
             isLandscape = isLandscape,
             togetherActive = togetherActive,
-            bottomReserve = bottomGlassReserve,
+            // 单栏封面需给展开前的人声胶囊留出空间，控件隐藏时也保持封面位置稳定。
+            bottomReserve = if (widePlayerLayout) bottomGlassReserve else fullBottomReserve + 80.dp,
+            coverTextObscured = languageMenuOpen && !widePlayerLayout && !isLandscape && !showLyrics,
             artworkSharedModifier = artworkSharedModifier,
             artworkExpansionProgress = artworkExpansionProgress,
             onMenuClick = { showShareDialog = true },
@@ -1388,8 +1399,32 @@ fun PlayerScreen(
                 )
             }
 
+            val bottomControlsVisible = playerControlsVisible && (!showLyrics || lyricsControlsVisible)
             AnimatedVisibility(
-                visible = playerControlsVisible && (!showLyrics || lyricsControlsVisible),
+                visible = !isCommentsPage && bottomControlsVisible && bottomBarHeight > 0,
+                modifier = Modifier.fillMaxSize().zIndex(3f),
+                enter = fadeIn(tween(200)),
+                exit = fadeOut(tween(200)),
+            ) {
+                PlayerLyricActions(
+                    style = lyricStyle,
+                    onRomanizationChange = {
+                        appSettings.edit().putBoolean(AppConfig.PrefConfig.KEY_LYRIC_SHOW_ROMANIZATION, it).apply()
+                    },
+                    onTranslationChange = {
+                        appSettings.edit().putBoolean(AppConfig.PrefConfig.KEY_LYRIC_SHOW_TRANSLATION, it).apply()
+                    },
+                    separation = playerManager.stemSeparation,
+                    wide = widePlayerLayout,
+                    menuOpen = languageMenuOpen,
+                    onMenuChange = { languageMenuOpen = it },
+                    modifier = Modifier.fillMaxSize()
+                        .padding(bottom = with(LocalDensity.current) { bottomBarHeight.toDp() }),
+                )
+            }
+
+            AnimatedVisibility(
+                visible = bottomControlsVisible,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
@@ -1400,7 +1435,7 @@ fun PlayerScreen(
                     slideOutVertically(tween(280)) { it / 4 },
             ) {
                 PlayerBottomBar(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().onSizeChanged { bottomBarHeight = it.height },
                     isLandscape = isLandscape,
                     compactForComments = isCommentsPage,
                     isDarkTheme = isDarkTheme,
@@ -1453,7 +1488,10 @@ fun PlayerScreen(
                     },
                     onFavoriteClick = onFavoriteToggle,
                     onPlaylistClick = onPlaylistClick,
-                    onVolumeClick = { showVolumeModal = true },
+                    onVolumeClick = {
+                        languageMenuOpen = false
+                        showVolumeModal = true
+                    },
                     onPlayModeClick = {
                         if (togetherActive) TogetherSessionManager.cyclePlayMode()
                         else playerManager.togglePlayMode()
@@ -2175,6 +2213,7 @@ private fun PlayerPersistentVisualLayer(
     isLandscape: Boolean,
     togetherActive: Boolean,
     bottomReserve: Dp,
+    coverTextObscured: Boolean,
     artworkSharedModifier: Modifier,
     artworkExpansionProgress: () -> Float,
     onMenuClick: () -> Unit,
@@ -2226,7 +2265,7 @@ private fun PlayerPersistentVisualLayer(
         } else {
             minOf(
                 maxWidth * (if (togetherActive) 0.72f else 0.84f),
-                availableHeight * 0.60f,
+                availableHeight * (if (maxWidth >= 840.dp) 0.60f else 0.68f),
                 if (togetherActive) 280.dp else 380.dp,
             )
         }
@@ -2352,11 +2391,17 @@ private fun PlayerPersistentVisualLayer(
             )
         }
 
+        val trackTextAlpha by animateFloatAsState(
+            targetValue = if (coverTextObscured) 0f else 1f,
+            animationSpec = tween(if (coverTextObscured) 100 else 170),
+            label = "封面文字避让歌词菜单",
+        )
         PlayerTrackText(
             music = music,
             modifier = Modifier
                 .offset(x = textX, y = textY)
-                .width(textWidth),
+                .width(textWidth)
+                .graphicsLayer { alpha = trackTextAlpha },
             alignStart = true,
             titleSize = if (movingToComments) {
                 lerp(22.sp, 14.sp, commentsProgress)
@@ -2485,12 +2530,17 @@ private fun PlayerTrackMoreButton(
     isDarkTheme: Boolean,
     onClick: () -> Unit,
 ) {
-    PlayerTrackCircleActionButton(
-        isDarkTheme = isDarkTheme,
-        onClick = onClick,
-        iconRes = R.drawable.ic_more_horizontal,
-        contentDescription = stringResource(id = R.string.more),
-    )
+    Box(
+        modifier = Modifier.size(44.dp).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        NekoIcon(
+            drawableRes = R.drawable.ic_more_horizontal,
+            contentDescription = stringResource(R.string.more),
+            tint = if (isDarkTheme) Color.White else Color(0xFF17171A),
+            modifier = Modifier.size(22.dp),
+        )
+    }
 }
 
 @Composable

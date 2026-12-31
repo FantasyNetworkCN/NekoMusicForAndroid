@@ -144,7 +144,6 @@ class MusicPlayerManager private constructor(context: Context) {
 
     fun setRoomPlaybackDelegate(delegate: RoomPlaybackDelegate?) {
         roomPlaybackDelegate = delegate
-        stemSeparation.setRoomPlaybackActive(delegate != null)
     }
 
     /** 房间同步写入真实播放器时临时关闭路由，避免再次把服务端状态发回服务器。 */

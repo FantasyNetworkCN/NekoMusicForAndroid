@@ -59,9 +59,6 @@ import com.neko.music.ui.components.LiquidGlassSlider
 import com.neko.music.ui.components.isLiquidGlassEffectActive
 import com.neko.music.util.AppHaptics
 import com.neko.music.util.UrlConfig
-import com.neko.music.service.MusicPlayerManager
-import com.neko.music.service.StemStreamPhase
-import com.neko.music.ui.components.stemPreparationDescription
 import com.kyant.backdrop.backdrops.layerBackdrop
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -106,14 +103,6 @@ fun SettingsScreen(
     // 焦点锁定设置
     val focusLockPrefs = remember { context.getSharedPreferences("player_prefs", Context.MODE_PRIVATE) }
     var isFocusLockEnabled by remember { mutableStateOf(focusLockPrefs.getBoolean("focus_lock_enabled", false)) }
-    val stemSeparation = remember(context) { MusicPlayerManager.getInstance(context).stemSeparation }
-    val stemState by stemSeparation.state.collectAsState()
-    val stemStreamPhase by stemSeparation.streamPhase.collectAsState()
-    val stemStatusMessage by stemSeparation.statusMessage.collectAsState()
-    val stemSubtitle = when {
-        stemState.enabled -> stemPreparationDescription(stemStreamPhase, stemStatusMessage)
-        else -> stringResource(R.string.stem_separation_hint)
-    } + if (stemState.roomPlaybackActive) "\n" + stringResource(R.string.stem_local_only) else ""
 
     // 语言设置
     val languagePrefs = remember { context.getSharedPreferences("app_settings", Context.MODE_PRIVATE) }
@@ -248,7 +237,7 @@ fun SettingsScreen(
             stringResource(R.string.personalization), themeSubtitle, appTitle, "外观 主题 壁纸 appearance theme wallpaper"),
         SettingsSearchEntry(SettingsEntryId.Lyrics, SettingsSectionId.App,
             stringResource(R.string.lyrics_style_entry_title), stringResource(R.string.lyrics_style_entry_subtitle), appTitle,
-            "歌词 字号 翻译 音译 lyrics font translation"),
+            "歌词 字号 lyrics font"),
         SettingsSearchEntry(SettingsEntryId.Language, SettingsSectionId.App,
             stringResource(R.string.language), getLanguageDisplayName(context, currentLanguage), appTitle, "语言 language 中文 English"),
         SettingsSearchEntry(SettingsEntryId.MusicSource, SettingsSectionId.App,
@@ -256,8 +245,6 @@ fun SettingsScreen(
             "音乐 连接源 服务器 url AGPL 开源 music source server"),
         SettingsSearchEntry(SettingsEntryId.AudioFocus, SettingsSectionId.Playback,
             stringResource(R.string.focus_lock), stringResource(R.string.focus_lock_subtitle), playbackTitle, "焦点 播放 focus audio playback"),
-        SettingsSearchEntry(SettingsEntryId.StemSeparation, SettingsSectionId.Playback,
-            stringResource(R.string.stem_separation), stemSubtitle, playbackTitle, "人声 伴奏 音量 分离 vocals instrumental separation volume"),
         SettingsSearchEntry(SettingsEntryId.CacheEnabled, SettingsSectionId.Playback,
             stringResource(R.string.cache_enabled), stringResource(R.string.cache_enabled_subtitle), playbackTitle, "缓存 离线 cache offline"),
         SettingsSearchEntry(SettingsEntryId.CacheManagement, SettingsSectionId.Playback,
@@ -398,25 +385,6 @@ fun SettingsScreen(
                                                             cachePrefs.edit().putBoolean("cache_enabled", enabled).apply()
                                                         },
                                                     )
-                                                    SettingsEntryId.StemSeparation -> {
-                                                        SettingSwitchItem(
-                                                            NekoSymbol.AutoMix, item.title, item.subtitle,
-                                                            checked = stemState.enabled,
-                                                            showSeparator = separator,
-                                                            onCheckedChange = stemSeparation::setEnabled,
-                                                        )
-                                                        if (stemState.enabled) {
-                                                            if (stemStreamPhase == StemStreamPhase.FAILED) {
-                                                                TextButton(onClick = stemSeparation::retry) {
-                                                                    Text(stringResource(R.string.stem_retry))
-                                                                }
-                                                            }
-                                                            TextButton(onClick = {
-                                                                stemSeparation.setVocals(1f)
-                                                                stemSeparation.setInstrumental(1f)
-                                                            }) { Text(stringResource(R.string.stem_reset_mix)) }
-                                                        }
-                                                    }
                                                     SettingsEntryId.CacheManagement -> SettingItem(
                                                         NekoSymbol.Storage, item.title, item.subtitle,
                                                         showSeparator = separator, onClick = onNavigateToCache,
