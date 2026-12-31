@@ -2,6 +2,10 @@
 <resources>
     <string name="player_audio_settings">音频设置</string>
     <string name="eq_db_value">%1$+.1f dB</string>
+    <string name="eq_save">保存调音</string>
+    <string name="eq_saved">已保存的调音</string>
+    <string name="eq_name">调音名称</string>
+    <string name="eq_duplicate">名称已存在，请换一个名称</string>
     <string name="eq_reset">重置均衡器</string>
     <string name="eq_bands">频段</string>
     <string name="eq_preset_custom">自定义</string>

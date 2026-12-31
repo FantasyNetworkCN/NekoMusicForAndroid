@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,9 +20,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
@@ -31,6 +38,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,15 +56,14 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.neko.music.R
-import com.neko.music.service.EqualizerController
 import com.neko.music.service.EqualizerFrequencies
 import com.neko.music.service.EqualizerPreset
 import com.neko.music.service.MusicPlayerManager
 import com.neko.music.ui.theme.isAppDarkTheme
-import kotlin.math.roundToInt
 
 @Composable
 internal fun EqualizerPanel(modifier: Modifier = Modifier) {
@@ -139,26 +147,87 @@ internal fun EqualizerPanel(modifier: Modifier = Modifier) {
             }
         }
 
-        val resetLabel = stringResource(R.string.eq_reset)
-        val tint = LiquidGlassDefaults.shareSheetSection
-        val isDark = isAppDarkTheme()
-        GlassSurface(
-            modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)
-                .clickable(enabled = state.enabled, onClick = equalizer::reset),
-            shape = RoundedCornerShape(20.dp),
-            backgroundAlpha = tint.tint.background(isDark),
-            borderAlpha = tint.tint.border(isDark),
-            highlightAlpha = tint.tint.highlight(isDark),
-            borderColor = MaterialTheme.colorScheme.outline,
-            material3Container = MaterialTheme.colorScheme.surfaceContainer,
+        val saved by equalizer.saved.collectAsState()
+        val savedRow = rememberLazyListState()
+        var showSaveDialog by rememberSaveable { mutableStateOf(false) }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    resetLabel,
-                    color = if (state.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp,
-                )
+            EqualizerAction(stringResource(R.string.eq_save), state.enabled) { showSaveDialog = true }
+            EqualizerAction(stringResource(R.string.eq_reset), state.enabled, equalizer::reset)
+        }
+        if (saved.isNotEmpty()) {
+            Text(
+                stringResource(R.string.eq_saved),
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.onSurfaceVariant,
+            )
+            LazyRow(state = savedRow, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(saved, key = { it.name }) { item ->
+                    FilterChip(
+                        selected = state.enabled && state.preset == item.key,
+                        onClick = { equalizer.applySaved(item) },
+                        label = {
+                            Text(item.name, Modifier.widthIn(max = 200.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                    )
+                }
             }
+        }
+        if (showSaveDialog) {
+            val nameField = rememberTextFieldState()
+            val name = nameField.text.toString()
+            val duplicate = saved.any { it.name == name.trim() }
+            AlertDialog(
+                onDismissRequest = { showSaveDialog = false },
+                title = { Text(stringResource(R.string.eq_save)) },
+                text = {
+                    OutlinedTextField(
+                        state = nameField,
+                        label = { Text(stringResource(R.string.eq_name)) },
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        isError = duplicate,
+                        supportingText = if (duplicate) {
+                            { Text(stringResource(R.string.eq_duplicate)) }
+                        } else null,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = name.isNotBlank() && !duplicate,
+                        onClick = {
+                            equalizer.saveCurrent(name)
+                            savedRow.requestScrollToItem(0)
+                            showSaveDialog = false
+                        },
+                    ) { Text(stringResource(R.string.confirm)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showSaveDialog = false }) { Text(stringResource(R.string.cancel)) }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun EqualizerAction(label: String, enabled: Boolean, onClick: () -> Unit) {
+    val tint = LiquidGlassDefaults.shareSheetSection.tint
+    val isDark = isAppDarkTheme()
+    val scheme = MaterialTheme.colorScheme
+    GlassSurface(
+        modifier = Modifier.heightIn(min = 48.dp).clickable(enabled = enabled, onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        backgroundAlpha = tint.background(isDark),
+        borderAlpha = tint.border(isDark),
+        highlightAlpha = tint.highlight(isDark),
+        borderColor = scheme.outline,
+        material3Container = scheme.surfaceContainer,
+    ) {
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+            Text(label, color = if (enabled) scheme.primary else scheme.onSurfaceVariant, fontSize = 14.sp)
         }
     }
 }

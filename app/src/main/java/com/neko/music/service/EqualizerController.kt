@@ -5,6 +5,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 data class EqualizerState(
     val enabled: Boolean = false,
@@ -12,6 +15,33 @@ data class EqualizerState(
     val bandGainsDb: List<Float> = List(EqualizerFrequencies.values.size) { 0f },
     val preset: String = EqualizerPreset.FLAT,
 )
+
+@Serializable
+internal data class SavedEqualizer(
+    val name: String,
+    val preampDb: Float,
+    val bandGainsDb: List<Float>,
+) {
+    val key: String get() = "saved:$name"
+
+    fun applied() = EqualizerState(
+        enabled = true,
+        preampDb = preampDb,
+        bandGainsDb = bandGainsDb,
+        preset = key,
+    )
+
+    companion object {
+        fun decode(json: String): List<SavedEqualizer> = runCatching {
+            Json.decodeFromString<List<SavedEqualizer>>(json).filter { item ->
+                item.name.isNotBlank() &&
+                    item.preampDb in EqualizerFrequencies.MIN_PREAMP_DB..EqualizerFrequencies.MAX_PREAMP_DB &&
+                    item.bandGainsDb.size == EqualizerFrequencies.values.size &&
+                    item.bandGainsDb.all { it in EqualizerFrequencies.MIN_GAIN_DB..EqualizerFrequencies.MAX_GAIN_DB }
+            }.distinctBy { it.name }
+        }.getOrDefault(emptyList())
+    }
+}
 
 object EqualizerFrequencies {
     val values = listOf(31, 62, 125, 250, 500, 1_000, 2_000, 4_000, 8_000, 16_000)
@@ -56,6 +86,25 @@ class EqualizerController(
     private val _state = MutableStateFlow(loadState())
     override val state = _state.asStateFlow()
 
+    private val _saved = MutableStateFlow(SavedEqualizer.decode(prefs.getString(KEY_SAVED, null) ?: "[]"))
+    internal val saved = _saved.asStateFlow()
+
+    internal fun saveCurrent(name: String) {
+        val title = name.trim()
+        if (title.isEmpty() || _saved.value.any { it.name == title }) return
+        val current = state.value
+        val item = SavedEqualizer(title, current.preampDb, current.bandGainsDb.toList())
+        val updated = listOf(item) + _saved.value
+        prefs.edit().putString(KEY_SAVED, Json.encodeToString(updated)).apply()
+        _saved.value = updated
+        applySaved(item)
+    }
+
+    internal fun applySaved(item: SavedEqualizer) {
+        _state.value = item.applied()
+        persist()
+    }
+
     fun setEnabled(enabled: Boolean) {
         if (_state.value.enabled == enabled) return
         prefs.edit().putBoolean(KEY_ENABLED, enabled).apply()
@@ -63,7 +112,12 @@ class EqualizerController(
     }
 
     fun setPreamp(value: Float) {
-        _state.update { it.copy(preampDb = value.coerceIn(EqualizerFrequencies.MIN_PREAMP_DB, EqualizerFrequencies.MAX_PREAMP_DB)) }
+        _state.update {
+            it.copy(
+                preampDb = value.coerceIn(EqualizerFrequencies.MIN_PREAMP_DB, EqualizerFrequencies.MAX_PREAMP_DB),
+                preset = if (it.preset in EqualizerPreset.all) it.preset else EqualizerPreset.CUSTOM,
+            )
+        }
     }
 
     fun setBandGain(index: Int, value: Float) {
@@ -113,6 +167,7 @@ class EqualizerController(
     }
 
     private companion object {
+        const val KEY_SAVED = "saved_equalizers"
         const val KEY_ENABLED = "enabled"
         const val KEY_PREAMP = "preamp"
         const val KEY_BANDS = "bands"

@@ -2,6 +2,10 @@
 <resources>
     <string name="player_audio_settings">Audio settings</string>
     <string name="eq_db_value">%1$+.1f dB</string>
+    <string name="eq_save">Save EQ</string>
+    <string name="eq_saved">Saved EQ settings</string>
+    <string name="eq_name">EQ name</string>
+    <string name="eq_duplicate">This name is already in use</string>
     <string name="eq_reset">Reset equalizer</string>
     <string name="eq_bands">Bands</string>
     <string name="eq_preset_custom">Custom</string>
