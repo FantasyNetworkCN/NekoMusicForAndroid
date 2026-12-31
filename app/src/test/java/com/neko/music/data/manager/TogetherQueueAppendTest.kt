@@ -25,16 +25,22 @@ class TogetherQueueAppendTest {
     }
 
     @Test
-    fun `仅追加房间剩余容量内的歌曲`() {
-        val playlist = roomPlaylist(1..198)
-        val tracks = listOf(music(1), music(202), music(202), music(201), music(203))
+    fun `超过两百首仍可批量追加`() {
+        val ids = (201..1000).toList()
+        assertEquals(ids, roomPlaylist(1..200).appendableTrackIds(ids.map { music(it) }))
+    }
 
-        assertEquals(listOf(202, 201), playlist.appendableTrackIds(tracks))
+    @Test
+    fun `仅追加房间剩余容量内的歌曲`() {
+        val playlist = roomPlaylist(1..65_533)
+        val tracks = listOf(music(1), music(65_540), music(65_540), music(65_539), music(65_541))
+
+        assertEquals(listOf(65_540, 65_539), playlist.appendableTrackIds(tracks))
     }
 
     @Test
     fun `房间播放列表已满时不追加歌曲`() {
-        assertEquals(emptyList<Int>(), roomPlaylist(1..200).appendableTrackIds(listOf(music(201))))
+        assertEquals(emptyList<Int>(), roomPlaylist(1..65_535).appendableTrackIds(listOf(music(65_539))))
     }
 
     private fun roomPlaylist(ids: IntRange) = TogetherPlaylist(

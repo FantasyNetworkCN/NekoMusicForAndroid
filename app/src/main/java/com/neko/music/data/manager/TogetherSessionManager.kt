@@ -33,11 +33,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-private const val MAX_ROOM_PLAYLIST_ITEMS = 200
+private const val MAX_ROOM_PLAYLIST_ITEMS = 65_535
 
 internal sealed interface TogetherQueueAppendResult {
     data class Submitted(val count: Int) : TogetherQueueAppendResult
@@ -119,17 +121,15 @@ object TogetherSessionManager {
             override fun playTracks(musicIds: List<Int>, startIndex: Int) {
                 val ids = musicIds.asSequence()
                     .filter { it > 0 }
+                    .distinct()
                     .take(MAX_ROOM_PLAYLIST_ITEMS)
                     .toList()
                 if (ids.isEmpty()) return
-                // 兼容尚未部署批量动作的服务端：同一 WS 通道顺序执行清空、逐首加入、起播。
-                sendControl("playlist.clear")
-                ids.forEach { musicId ->
-                    sendControl("playlist.add") { put("trackId", musicId) }
-                }
-                sendControl("playback.play")
-                repeat(startIndex.coerceIn(0, ids.lastIndex)) {
-                    sendControl("playback.next")
+                val selectedId = musicIds[startIndex.coerceIn(0, musicIds.lastIndex)]
+                val start = ids.indexOf(selectedId).takeIf { it >= 0 } ?: startIndex.coerceIn(0, ids.lastIndex)
+                sendControl("playlist.playList") {
+                    put("trackIds", JsonArray(ids.map { JsonPrimitive(it) }))
+                    put("startIndex", start)
                 }
             }
 
@@ -194,12 +194,10 @@ object TogetherSessionManager {
         if (ids.isEmpty()) return TogetherQueueAppendResult.NoTracks
         if (!_connected.value) return TogetherQueueAppendResult.Unavailable
 
-        var submitted = 0
-        for (id in ids) {
-            if (!sendControl("playlist.add") { put("trackId", id) }) break
-            submitted++
+        val submitted = sendControl("playlist.addTracks") {
+            put("trackIds", JsonArray(ids.map { JsonPrimitive(it) }))
         }
-        return if (submitted > 0) TogetherQueueAppendResult.Submitted(submitted)
+        return if (submitted) TogetherQueueAppendResult.Submitted(ids.size)
         else TogetherQueueAppendResult.Unavailable
     }
 
