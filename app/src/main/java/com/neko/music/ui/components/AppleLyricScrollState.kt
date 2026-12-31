@@ -22,7 +22,6 @@ internal class AppleLyricScrollState(private val rows: List<AmllDisplayRow>) {
         private set
     var isAutoScrolling by mutableStateOf(false)
         private set
-    val rowHeights = mutableMapOf<Int, Int>()
 
     fun clear(focus: Int = focusIndex) {
         focusIndex = focus

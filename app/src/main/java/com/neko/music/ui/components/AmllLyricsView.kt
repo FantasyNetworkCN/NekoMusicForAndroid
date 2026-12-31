@@ -246,8 +246,17 @@ fun AmllLyricsView(
     var hoveredDisplayIndex by remember(displayRows) { mutableIntStateOf(-1) }
     var selectedLineIndices by remember(displayRows) { mutableStateOf(emptySet<Int>()) }
     val density = LocalDensity.current
-    val motion = remember(displayRows, lyricStyle, density) {
+    // 首次定位与淡入只跟随歌词内容，切换注音或翻译时保留当前滚动和浏览状态。
+    val motion = remember(displayRows) {
         AppleLyricScrollState(displayRows)
+    }
+    // 上方多行会同时改变高度，需要在重测前同步固定当前行，等协程启动才取位置会晚一帧。
+    DisposableEffect(motion, lyricStyle.showRomanization, lyricStyle.showTranslation) {
+        if (motion.positioned && !isUserBrowsing && selectedLineIndices.isEmpty()) {
+            val anchor = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == focusDisplayIndex + 1 }
+            if (anchor != null) listState.requestScrollToItem(anchor.index, -anchor.offset)
+        }
+        onDispose { }
     }
     val browsingConnection = remember(motion) {
         object : NestedScrollConnection {
@@ -331,6 +340,9 @@ fun AmllLyricsView(
                 )
             }
             else -> BoxWithConstraints(Modifier.fillMaxSize()) {
+                val rowHeights = remember(displayRows, lyricStyle, density, maxWidth) {
+                    mutableMapOf<Int, Int>()
+                }
                 val rawViewportHeightPx = with(density) { maxHeight.toPx() }
                 val bottomExpansionPx = with(density) {
                     immersiveBottomExpansion.coerceAtLeast(0.dp).toPx()
@@ -386,7 +398,7 @@ fun AmllLyricsView(
                     }
                     val group = row.group ?: return 0f
                     if (!group.hasBackgrounds) {
-                        motion.rowHeights[index]?.let { return it.toFloat() }
+                        rowHeights[index]?.let { return it.toFloat() }
                     }
                     val showBackgrounds = row.groupIndex in timeline.highlightedGroups ||
                         row.groupIndex in selectedLineIndices || !isPlaying
@@ -399,8 +411,9 @@ fun AmllLyricsView(
                 }
 
                 val reveal = remember(motion) { Animatable(0f) }
-                LaunchedEffect(motion.positioned, motion) {
-                    if (motion.positioned) {
+                val ready = motion.positioned || isUserBrowsing || selectedLineIndices.isNotEmpty()
+                LaunchedEffect(ready, motion) {
+                    if (ready) {
                         reveal.animateTo(1f, spring(dampingRatio = 1f, stiffness = 320f))
                     }
                 }
@@ -411,6 +424,9 @@ fun AmllLyricsView(
                     focusViewportKey,
                     followRevision,
                     motion,
+                    lyricStyle,
+                    density,
+                    maxWidth,
                     scrubPositionSeconds,
                     isPlaying,
                     focusAlignPosition,
@@ -636,7 +652,7 @@ fun AmllLyricsView(
                                             stiffness = placementSpring.stiffness,
                                             dampingRatio = placementSpring.dampingRatio,
                                         )
-                                        .onSizeChanged { motion.rowHeights[index] = it.height }
+                                        .onSizeChanged { rowHeights[index] = it.height }
                                         .hoverable(hoverInteraction)
                                         .graphicsLayer {
                                             scaleX = scale + (1f - scale) * flat
