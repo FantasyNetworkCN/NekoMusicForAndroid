@@ -28,7 +28,8 @@ data class Music(
     val discNumber: String? = null,
     val trackNumber: String? = null,
     val fileName: String? = null,
-    val lyricsPreview: String? = null
+    val lyricsPreview: String? = null,
+    val language: String? = null
 ) {
     val coverUrl: String
         get() = if (coverFilePath.isNullOrEmpty()) {

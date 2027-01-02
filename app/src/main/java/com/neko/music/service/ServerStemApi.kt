@@ -183,7 +183,11 @@ internal class ServerStemApi : Closeable {
                 vocalsUrl = obj.string("vocalsUrl"),
                 accompanimentUrl = obj.string("accompanimentUrl"),
             )
-            "error" -> ServerStemEvent.Failed(obj.string("message").ifBlank { "人声伴奏分离失败" })
+            "error" -> {
+                val message = obj.string("message").ifBlank { "人声伴奏分离失败" }
+                if (obj.string("code") == "instrumental") throw ServerStemHttpException(422, message)
+                ServerStemEvent.Failed(message)
+            }
             else -> return false
         }
         onEvent(event)

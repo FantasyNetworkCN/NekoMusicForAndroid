@@ -3,6 +3,7 @@ package com.neko.music.service
 import android.content.Context
 import android.widget.Toast
 import com.neko.music.R
+import com.neko.music.data.api.MusicApi
 import com.neko.music.data.manager.TokenManager
 import com.neko.music.debug.NekoLog as Log
 import java.io.File
@@ -28,6 +29,7 @@ import kotlin.math.roundToLong
 internal data class StemSeparationState(
     val enabled: Boolean = false,
     val vocals: Float = 1f,
+    val instrumental: Boolean = false,
 )
 
 internal data class StemProcessingProgress(
@@ -63,6 +65,8 @@ internal class StemSeparationController(
     private val _processingProgress = MutableStateFlow(StemProcessingProgress())
     val processingProgress = _processingProgress.asStateFlow()
     private val api = ServerStemApi()
+    private val musicApi by lazy { MusicApi(appContext) }
+    private var languageJob: Job? = null
     private val chunkDirectory = File(appContext.cacheDir, "server-stem-chunks-v4")
     private val disk = StemDiskCache(chunkDirectory)
     private var currentMusicId: Int? = null
@@ -95,11 +99,37 @@ internal class StemSeparationController(
     }
 
     @Synchronized
-    private fun syncAccess() {
-        val enabled = prefs.getBoolean("enabled", false) && account.isVip() && account.isLoggedIn()
-        if (_state.value.enabled == enabled) return
-        _state.update { it.copy(enabled = enabled) }
-        if (enabled) startStream() else stopStream()
+    private fun syncAccess(enableRequested: Boolean = false) {
+        val musicId = currentMusicId
+        val requested = (enableRequested || prefs.getBoolean("enabled", false)) &&
+            account.isVip() && account.isLoggedIn()
+        if (!requested || musicId == null || musicId <= 0 || _state.value.instrumental) {
+            clearSession()
+            return
+        }
+        if (_state.value.enabled || languageJob?.isActive == true) return
+        // 队列和恢复记录可能没有语言。核实前不建立分轨，也不允许跳转触发预读。
+        val session = generation
+        languageJob = scope.launch {
+            val language = musicApi.getMusicInfo(musicId).getOrNull()?.language?.trim()
+            synchronized(this@StemSeparationController) {
+                if (generation != session || currentMusicId != musicId) return@launch
+                languageJob = null
+                if (language.isNullOrEmpty()) {
+                    _streamPhase.value = StemStreamPhase.FAILED
+                    return@launch
+                }
+                if (language == "纯音乐") {
+                    _state.update { it.copy(instrumental = true) }
+                    return@launch
+                }
+                if (enableRequested) prefs.edit().putBoolean("enabled", true).apply()
+                track = StemTrackCache("music:$musicId")
+                source = track?.let(::StemTrackInference)
+                _state.update { it.copy(enabled = true) }
+                startStream()
+            }
+        }
     }
 
     fun setVocals(value: Float) {
@@ -111,9 +141,9 @@ internal class StemSeparationController(
 
     @Synchronized
     fun setEnabled(enabled: Boolean): Boolean {
-        if (enabled && (!account.isVip() || !account.isLoggedIn())) return false
-        prefs.edit().putBoolean("enabled", enabled).apply()
-        syncAccess()
+        if (enabled && (_state.value.instrumental || !account.isVip() || !account.isLoggedIn())) return false
+        if (!enabled) prefs.edit().putBoolean("enabled", false).apply()
+        syncAccess(enableRequested = enabled)
         return true
     }
 
@@ -129,18 +159,26 @@ internal class StemSeparationController(
         }
     }
 
+    private fun clearSession() {
+        languageJob?.cancel()
+        languageJob = null
+        _state.update { it.copy(enabled = false) }
+        stopStream()
+        track?.release()
+        track = null
+        source = null
+        prepared = false
+    }
+
     @Synchronized
-    fun onTrackChanged(identity: String, musicId: Int?) {
-        if (currentMusicId != musicId || track == null) {
-            stopStream()
-            track?.release()
+    fun onTrackChanged(musicId: Int?) {
+        if (currentMusicId != musicId) {
+            clearSession()
             currentMusicId = musicId
-            track = musicId?.takeIf { it > 0 }?.let { StemTrackCache("music:$it") }
-            source = track?.let(::StemTrackInference)
+            _state.update { it.copy(instrumental = false) }
             playbackFrame = 0
-            prepared = false
         }
-        if (_state.value.enabled) startStream()
+        syncAccess()
     }
 
     private fun isCurrent(current: StemTrackCache) =
@@ -258,7 +296,10 @@ internal class StemSeparationController(
             } catch (http: ServerStemHttpException) {
                 synchronized(this@StemSeparationController) {
                     if (!active()) return@launch
-                    if (http.statusCode == 401 || http.statusCode == 403) {
+                    if (http.statusCode == 422) {
+                        clearSession()
+                        _state.update { it.copy(instrumental = true) }
+                    } else if (http.statusCode == 401 || http.statusCode == 403) {
                         setEnabled(false)
                         scope.launch(Dispatchers.Main) {
                             Toast.makeText(appContext, R.string.stem_vip_required, Toast.LENGTH_SHORT).show()

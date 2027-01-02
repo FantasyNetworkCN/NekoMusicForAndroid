@@ -245,6 +245,7 @@ private fun VocalControl(
 ) {
     val context = LocalContext.current
     val state by separation.state.collectAsState()
+    if (state.instrumental) return
     VocalLevelButton(
         enabled = state.enabled,
         vocals = state.vocals,
