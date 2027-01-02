@@ -746,12 +746,16 @@
     <string name="language_chinese">Chinese</string>
     <string name="language_cantonese">Cantonese</string>
     <string name="language_shanghainese">Shanghainese</string>
+    <string name="language_hokkien">Hokkien</string>
     <string name="language_english">English</string>
     <string name="language_japanese">Japanese</string>
     <string name="language_korean">Korean</string>
     <string name="language_french">French</string>
     <string name="language_german">German</string>
     <string name="language_russian">Russian</string>
+    <string name="language_spanish">Spanish</string>
+    <string name="language_portuguese">Portuguese</string>
+    <string name="language_italian">Italian</string>
     <string name="language_instrumental">pure music</string>
     <string name="unsupported_audio_format">Unsupported audio formats: Only WAV, FLAC, and MP3 formats are supported.</string>
     <string name="unsupported_lyrics_format">Lyrics files only support LRC format.</string>

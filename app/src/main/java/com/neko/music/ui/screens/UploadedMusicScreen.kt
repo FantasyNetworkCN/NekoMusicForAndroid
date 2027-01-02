@@ -96,6 +96,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.neko.music.R
+import com.neko.music.data.api.UploadLanguage
 import com.neko.music.data.api.UploadedMusic
 import com.neko.music.data.manager.TogetherSessionManager
 import com.neko.music.ui.components.GlassSurface
@@ -668,43 +669,13 @@ fun UploadMusicDialog(
     val invalidLyricsTimestamp = stringResource(id = R.string.invalid_lyrics_timestamp)
     val lyricsFileReadFailed = stringResource(id = R.string.lyrics_file_read_failed)
     
-    // 语言选项（用户界面显示多语言）
-    val languageOptions = listOf(
-        stringResource(id = R.string.language_chinese) to "zh",
-        stringResource(id = R.string.language_cantonese) to "yue",
-        stringResource(id = R.string.language_shanghainese) to "wuu",
-        stringResource(id = R.string.language_english) to "en",
-        stringResource(id = R.string.language_japanese) to "ja",
-        stringResource(id = R.string.language_korean) to "ko",
-        stringResource(id = R.string.language_french) to "fr",
-        stringResource(id = R.string.language_german) to "de",
-        stringResource(id = R.string.language_russian) to "ru",
-        stringResource(id = R.string.language_instrumental) to "instrumental"
-    )
-    
-    // 语言代码到中文名称的映射（传递给服务器时使用）
-    val languageCodeToChinese = mapOf(
-        "zh" to "中文",
-        "yue" to "粤语",
-        "wuu" to "上海语",
-        "en" to "英文",
-        "ja" to "日语",
-        "ko" to "韩语",
-        "fr" to "法语",
-        "de" to "德语",
-        "ru" to "俄语",
-        "instrumental" to "纯音乐"
-    )
-    
-    // 预加载字符串资源，用于在onClick中使用
-    val instrumentalText = stringResource(id = R.string.language_instrumental)
-    
     // 音乐信息
     var title by remember { mutableStateOf("") }
     var artist by remember { mutableStateOf("") }
     var album by remember { mutableStateOf("") }
-    var language by remember { mutableStateOf(pleaseSelectLanguage) }
-    var languageCode by remember { mutableStateOf("") }  // 语言代码
+    var selectedLanguage by remember { mutableStateOf<UploadLanguage?>(null) }
+    val language = selectedLanguage?.let { stringResource(it.label) } ?: pleaseSelectLanguage
+    val isInstrumental = selectedLanguage == UploadLanguage.INSTRUMENTAL
     var tags by remember { mutableStateOf("") }
     var duration by remember { mutableStateOf("") }
     var durationSeconds by remember { mutableStateOf(0) }  // 添加时长秒数
@@ -916,7 +887,7 @@ fun UploadMusicDialog(
                 OutlinedButton(
                     onClick = { lyricsFileLauncher.launch("*/*") },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isUploading && languageCode != "instrumental"
+                    enabled = !isUploading && !isInstrumental
                 ) {
                     NekoIcon(
                         drawableRes = R.drawable.music,
@@ -926,7 +897,7 @@ fun UploadMusicDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = when {
-                            languageCode == "instrumental" -> 
+                            isInstrumental ->
                                 "${stringResource(id = R.string.select_lyrics_file)} (纯音乐不需要歌词文件)"
                             lyricsFile != null -> stringResource(id = R.string.lyrics_file_selected)
                             else -> "${stringResource(id = R.string.select_lyrics_file)} ${stringResource(id = R.string.optional_field)}"
@@ -937,7 +908,7 @@ fun UploadMusicDialog(
                 }
                 
                 // 歌词预览
-                if (languageCode == "instrumental") {
+                if (isInstrumental) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(
@@ -1091,16 +1062,15 @@ fun UploadMusicDialog(
                         expanded = languageExpanded,
                         onDismissRequest = { languageExpanded = false }
                     ) {
-                        languageOptions.forEach { (displayName, value) ->
+                        UploadLanguage.entries.forEach { option ->
                             DropdownMenuItem(
-                                text = { Text(displayName) },
+                                text = { Text(stringResource(option.label)) },
                                 onClick = {
-                                    language = displayName
-                                    languageCode = value
+                                    selectedLanguage = option
                                     languageExpanded = false
                                     
                                     // 如果选择的是纯音乐，清空歌词文件
-                                    if (value == "instrumental") {
+                                    if (option == UploadLanguage.INSTRUMENTAL) {
                                         lyricsFile = null
                                         lyricsPreview = ""
                                         fullLyricsContent = ""
@@ -1146,7 +1116,7 @@ fun UploadMusicDialog(
                                 ).show()
                                 return@Button
                             }
-                            if (languageCode.isEmpty()) {
+                            if (selectedLanguage == null) {
                                 android.widget.Toast.makeText(
                                     context,
                                     pleaseSelectLanguage,
@@ -1154,7 +1124,7 @@ fun UploadMusicDialog(
                                 ).show()
                                 return@Button
                             }
-                            missingLyrics = (lyricsFile == null && languageCode != "instrumental")
+                            missingLyrics = (lyricsFile == null && !isInstrumental)
                             missingCover = (coverImage == null && coverBitmap == null)
                             if (missingLyrics || missingCover) {
                                 showMissingInfoDialog = true
@@ -1298,7 +1268,7 @@ fun UploadMusicDialog(
     // 一起听房间内禁止播放任何本地临时文件。
     if (showPreviewPlayDialog && audioFile != null && !togetherActive) {
         val currentAudioFile = audioFile!!
-        val currentLyricsText = if (languageCode != "instrumental" && fullLyricsContent.isNotEmpty()) {
+        val currentLyricsText = if (!isInstrumental && fullLyricsContent.isNotEmpty()) {
             fullLyricsContent
         } else {
             null
@@ -1312,7 +1282,8 @@ fun UploadMusicDialog(
     }
     
     // 预览确认对话框
-    if (showPreviewDialog) {
+    val previewLanguage = selectedLanguage
+    if (showPreviewDialog && previewLanguage != null) {
         AlertDialog(
             onDismissRequest = { showPreviewDialog = false },
             title = {
@@ -1359,7 +1330,7 @@ fun UploadMusicDialog(
                                 )
                             }
                             Text(
-                                text = "语言: $language",
+                                text = "${stringResource(R.string.music_language)}: $language",
                                 fontSize = 14.sp
                             )
                             if (duration.isNotBlank()) {
@@ -1400,7 +1371,7 @@ fun UploadMusicDialog(
                                 fontSize = 14.sp,
                                 color = MaterialTheme.colorScheme.primary
                             )
-                            if (languageCode != "instrumental") {
+                            if (!isInstrumental) {
                                 if (lyricsFile != null) {
                                     Text(
                                         text = "歌词文件: 已选择",
@@ -1522,7 +1493,7 @@ fun UploadMusicDialog(
                                             title = title,
                                             artist = artist,
                                             album = album,
-                                            language = languageCodeToChinese[languageCode] ?: languageCode,
+                                            language = previewLanguage,
                                             tags = tags,
                                             duration = durationSeconds,
                                             uploadUserId = userId,

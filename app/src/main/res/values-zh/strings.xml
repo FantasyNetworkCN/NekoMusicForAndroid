@@ -727,12 +727,16 @@
     <string name="language_chinese">中文</string>
     <string name="language_cantonese">粤语</string>
     <string name="language_shanghainese">上海话</string>
+    <string name="language_hokkien">闽南语</string>
     <string name="language_english">英语</string>
     <string name="language_japanese">日语</string>
     <string name="language_korean">韩语</string>
     <string name="language_french">法语</string>
     <string name="language_german">德语</string>
     <string name="language_russian">俄语</string>
+    <string name="language_spanish">西班牙语</string>
+    <string name="language_portuguese">葡萄牙语</string>
+    <string name="language_italian">意大利语</string>
     <string name="language_instrumental">纯音乐</string>
     <string name="unsupported_audio_format">不支持的音频格式，仅支持 WAV、FLAC、MP3 格式</string>
     <string name="unsupported_lyrics_format">歌词文件仅支持 LRC 格式</string>

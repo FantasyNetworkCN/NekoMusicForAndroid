@@ -278,7 +278,7 @@ class UserApi(private val token: String? = null) {
         title: String,
         artist: String,
         album: String,
-        language: String,
+        language: UploadLanguage,
         tags: String,
         duration: Int,  // 音乐时长，单位秒（必填）
         uploadUserId: Int = 0,  // 上传用户ID（通常传0）
@@ -321,7 +321,7 @@ class UserApi(private val token: String? = null) {
                             append("title", title)
                             append("artist", artist)
                             append("album", album)
-                            append("language", language)
+                            append("language", language.apiValue)
                             append("tags", tags)
                             append("duration", duration.toString())
                             append("uploadUserId", uploadUserId.toString())

@@ -648,12 +648,16 @@
     <string name="language_chinese">中文喵</string>
     <string name="language_cantonese">粤语喵</string>
     <string name="language_shanghainese">上海话喵</string>
+    <string name="language_hokkien">闽南语喵</string>
     <string name="language_english">英语喵</string>
     <string name="language_japanese">日语喵</string>
     <string name="language_korean">韩语喵</string>
     <string name="language_french">法语喵</string>
     <string name="language_german">德语喵</string>
     <string name="language_russian">俄语喵</string>
+    <string name="language_spanish">西班牙语喵</string>
+    <string name="language_portuguese">葡萄牙语喵</string>
+    <string name="language_italian">意大利语喵</string>
     <string name="language_instrumental">纯音乐喵</string>
     <string name="unsupported_audio_format">不吃这种文件，猫娘只吃 WAV、FLAC、MP3 喵</string>
     <string name="unsupported_lyrics_format">歌词只要 LRC 格式喵</string>
