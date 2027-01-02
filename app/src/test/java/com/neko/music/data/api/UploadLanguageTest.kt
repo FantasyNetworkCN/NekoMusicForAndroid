@@ -6,12 +6,14 @@ import org.junit.Test
 class UploadLanguageTest {
     @Test
     fun uploadValuesMatchServerOptions() {
-        val expected = setOf(
-            "中文", "粤语", "上海语", "闽南语", "英文", "日语", "韩语",
-            "法语", "德语", "俄语", "西班牙语", "葡萄牙语", "意大利语", "纯音乐"
+        val expected = listOf(
+            "zh", "yue", "wuu", "nan", "en", "ja", "ko",
+            "fr", "de", "ru", "es", "pt", "it", "zxx"
         )
         assertEquals(expected.size, UploadLanguage.entries.size)
-        assertEquals(expected, UploadLanguage.entries.map { it.apiValue }.toSet())
-        assertEquals("纯音乐", UploadLanguage.INSTRUMENTAL.apiValue)
+        assertEquals(expected, UploadLanguage.entries.map { it.apiValue })
+        assertEquals("yue", UploadLanguage.CANTONESE.apiValue)
+        assertEquals("nan", UploadLanguage.HOKKIEN.apiValue)
+        assertEquals("zxx", UploadLanguage.INSTRUMENTAL.apiValue)
     }
 }
