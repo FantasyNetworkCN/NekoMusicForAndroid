@@ -6,7 +6,7 @@
     <string name="eq_saved">已保存的调音</string>
     <string name="eq_name">调音名称</string>
     <string name="eq_duplicate">名称已存在，请换一个名称</string>
-    <string name="lyric_languages">罗马音和翻译</string>
+    <string name="lyric_languages">发音和翻译</string>
     <string name="stem_vip_required">人声分离需要 VIP 会员</string>
     <string name="stem_adjust">按住并上下滑动调节人声音量</string>
     <string name="eq_reset">重置均衡器喵</string>
@@ -194,8 +194,8 @@
     <string name="lyrics_style_center_text_subtitle">歌词水平居中，滚动锚点保持不变喵</string>
     <string name="lyrics_style_show_translation">显示翻译</string>
     <string name="lyrics_style_hide_translation">隐藏翻译</string>
-    <string name="lyrics_style_show_romanization">显示罗马音</string>
-    <string name="lyrics_style_hide_romanization">隐藏罗马音</string>
+    <string name="lyrics_style_show_romanization">显示发音</string>
+    <string name="lyrics_style_hide_romanization">隐藏发音</string>
     <string name="lyrics_style_word_fade_width">逐词扫光宽度喵</string>
     <string name="lyrics_style_word_fade_width_subtitle">控制逐词高亮边缘的柔和过渡范围喵</string>
     <string name="lyrics_style_hide_passed">隐藏已经唱过的歌词喵</string>

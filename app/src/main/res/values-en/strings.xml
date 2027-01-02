@@ -6,7 +6,7 @@
     <string name="eq_saved">Saved EQ settings</string>
     <string name="eq_name">EQ name</string>
     <string name="eq_duplicate">This name is already in use</string>
-    <string name="lyric_languages">Romanization and translation</string>
+    <string name="lyric_languages">Pronunciation and translation</string>
     <string name="stem_vip_required">Vocal separation requires VIP</string>
     <string name="stem_adjust">Hold and drag vertically to adjust vocals</string>
     <string name="eq_reset">Reset equalizer</string>
@@ -184,8 +184,8 @@
     <string name="lyrics_style_center_text_subtitle">Center lyric lines horizontally without moving the scroll anchor</string>
     <string name="lyrics_style_show_translation">Show translation</string>
     <string name="lyrics_style_hide_translation">Hide translation</string>
-    <string name="lyrics_style_show_romanization">Show romanization</string>
-    <string name="lyrics_style_hide_romanization">Hide romanization</string>
+    <string name="lyrics_style_show_romanization">Show pronunciation</string>
+    <string name="lyrics_style_hide_romanization">Hide pronunciation</string>
     <string name="lyrics_style_word_fade_width">Word sweep width</string>
     <string name="lyrics_style_word_fade_width_subtitle">Control the soft gradient width at each word highlight edge</string>
     <string name="lyrics_style_hide_passed">Hide passed lyrics</string>
