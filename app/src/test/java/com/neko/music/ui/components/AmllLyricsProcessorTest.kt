@@ -1,5 +1,8 @@
 package com.neko.music.ui.components
 
+import com.neko.music.data.model.LyricsPayload
+import com.neko.music.data.model.RichLyricLine
+import com.neko.music.ui.screens.parseLyricsPayload
 import com.neko.music.ui.screens.LrcLine
 import com.neko.music.ui.screens.LrcSyllable
 import org.junit.Assert.assertEquals
@@ -8,6 +11,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AmllLyricsProcessorTest {
+    @Test
+    fun duetKeepsSingerAndHarmonyOnTheSameSide() {
+        val lines = parseLyricsPayload(LyricsPayload("", listOf(
+            RichLyricLine(0, 900, "左", agent = "v1", agentType = "person"),
+            RichLyricLine(1000, 2000, "右", duet = true, agent = "v2", agentType = "person"),
+            RichLyricLine(1200, 1800, "和声", background = true),
+            RichLyricLine(2100, 3000, "合唱", agent = "v3", agentType = "group"),
+        )))
+        val doc = processAmllLyrics(lines)
+        assertTrue(doc.hasDuet)
+        assertEquals(listOf(false, true, false), doc.groups.map { it.main.duet })
+        assertEquals("v2", doc.groups[1].main.agent)
+        assertTrue(doc.groups[1].backgrounds.single().duet)
+        assertEquals("group", doc.groups[2].main.agentType)
+    }
+
     @Test
     fun defaultBackgroundOrderingKeepsHarmonyBelowMain() {
         assertTrue(LyricStylePreferences.DEFAULT_BACKGROUND_ALWAYS_BELOW)

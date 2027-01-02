@@ -668,7 +668,7 @@ fun AmllLyricsView(
                                             transformOrigin = TransformOrigin(
                                                 when {
                                                     group.hasDuet -> 1f
-                                                    lyricStyle.centerText -> 0.5f
+                                                    lyricStyle.centerText && !document.hasDuet -> 0.5f
                                                     else -> 0f
                                                 },
                                                 0f,
@@ -907,8 +907,9 @@ private fun AmllLyricLineBlock(
     }
     val lineTimed = style.karaokeEnabled && (lineActive || focus > 0.001f)
     val isRtlLine = remember(line.text) { isAmllRtlText(line.text) }
-    val isDuet = line.duet || (isBackground && groupMainDuet)
-    val alignToEnd = isDuet || (isRtlLine && !style.centerText)
+    val isDuet = if (isBackground) groupMainDuet else line.duet
+    val center = style.centerText && !reserveDuetMargin
+    val alignToEnd = isDuet || (isRtlLine && !center && !reserveDuetMargin)
     val lyricFonts = rememberLyricFontSet()
     val rowFontSize = style.fontSizeSp * if (isBackground) 0.7f else 1f
     val annotationSize = rowFontSize * 0.5f
@@ -919,7 +920,7 @@ private fun AmllLyricLineBlock(
     }
     val annotationAlign = when {
         alignToEnd -> TextAlign.End
-        style.centerText -> TextAlign.Center
+        center -> TextAlign.Center
         else -> TextAlign.Start
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -942,7 +943,7 @@ private fun AmllLyricLineBlock(
                 fontSize = rowFontSize.sp,
                 lineHeight = (rowFontSize * 1.2f).sp,
                 glowEnabled = style.glowEnabled,
-                centerText = !alignToEnd && style.centerText,
+                centerText = center,
                 rtlAlign = alignToEnd,
                 timingStrength = if (isCurrentLine) 1f else focus,
                 unplayedAlpha = unplayedAlpha,

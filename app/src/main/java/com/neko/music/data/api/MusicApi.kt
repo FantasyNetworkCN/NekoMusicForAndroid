@@ -698,6 +698,8 @@ class MusicApi(private val context: Context) {
                     translation = jsonFirstText(row, "translation", "translatedLyric"),
                     romanization = jsonFirstText(row, "romanization", "romanLyric"),
                     background = jsonFirstBoolean(row, "background", "isBG"),
+                    agent = jsonFirstText(row, "agent"),
+                    agentType = jsonFirstText(row, "agentType"),
                     duet = jsonFirstBoolean(row, "duet", "isDuet"),
                     words = words,
                 )

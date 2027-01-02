@@ -15,6 +15,8 @@ data class RichLyricLine(
     val background: Boolean = false,
     val duet: Boolean = false,
     val words: List<RichLyricWord> = emptyList(),
+    val agent: String = "",
+    val agentType: String = "",
 )
 
 data class RichLyricWord(

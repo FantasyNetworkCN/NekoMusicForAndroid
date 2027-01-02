@@ -254,6 +254,8 @@ data class LrcLine(
     val endTime: Float? = null,
     val background: Boolean = false, // 背景和声行
     val duet: Boolean = false, // 对唱行
+    val agent: String = "",
+    val agentType: String = "",
 )
 
 private val lrcTimeTagRegex = Regex("\\[(\\d{1,3}):(\\d{1,2})(?:[.:](\\d{1,5}))?\\]")
@@ -427,6 +429,8 @@ fun parseLyricsPayload(payload: LyricsPayload): List<LrcLine> {
                 endTime = line.endMs.takeIf { it > line.startMs }?.div(1000f),
                 background = line.background,
                 duet = line.duet,
+                agent = line.agent,
+                agentType = line.agentType,
             )
         }
     }

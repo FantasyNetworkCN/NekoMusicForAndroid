@@ -288,7 +288,8 @@ private fun groupLines(lines: List<LrcLine>): MutableList<WorkingGroup> {
         if (line.background) {
             if (groups.isNotEmpty()) {
                 if (groups.last().backgrounds.isEmpty()) {
-                    groups.last().backgrounds += line
+                    // 和声与所属主行同侧，不单独触发换边。
+                    groups.last().backgrounds += line.copy(duet = groups.last().main.duet)
                     groups.last().startTime = min(groups.last().startTime, lineStartTime(line))
                     groups.last().endTime = max(groups.last().endTime, lineEndTime(line))
                 } else {
